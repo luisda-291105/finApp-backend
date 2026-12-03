@@ -7,7 +7,9 @@ import com.luisda.fin_app_back.Repository.IFuentes;
 import com.luisda.fin_app_back.Repository.IGrupo;
 import com.luisda.fin_app_back.Repository.ITarjeta;
 import com.luisda.fin_app_back.Repository.IMuestraRepository;
+import com.luisda.fin_app_back.Repository.ICredencial;
 import com.luisda.fin_app_back.Model.MContacto;
+import com.luisda.fin_app_back.Model.MCredencial;
 import com.luisda.fin_app_back.Model.MFuente;
 import com.luisda.fin_app_back.Model.MGrupo;
 import com.luisda.fin_app_back.Model.MTarjeta;
@@ -44,11 +46,13 @@ public  class SUsuario {
     private final IGrupo grupos;
     private final ITarjeta tarjetas;
     private final IMuestraRepository muestras;
+    private final ICredencial credenciales;
 
     // Constructor
+    @org.springframework.beans.factory.annotation.Autowired
     public SUsuario(IUsuario iUsuario, SVerificadorContrasena verificador, IContacto contactos,
                     IFuentes fuentes, IGrupo grupos, ITarjeta tarjetas,
-                    IMuestraRepository muestras) {
+                    IMuestraRepository muestras, ICredencial credenciales) {
         IUsuario = iUsuario;
         this.verificador = verificador;
         this.contactos = contactos;
@@ -56,6 +60,13 @@ public  class SUsuario {
         this.grupos = grupos;
         this.tarjetas = tarjetas;
         this.muestras = muestras;
+        this.credenciales = credenciales;
+    }
+
+    /** Constructor de compatibilidad para pruebas que no ejercitan el ciclo de vida de credenciales. */
+    public SUsuario(IUsuario iUsuario, SVerificadorContrasena verificador, IContacto contactos,
+                    IFuentes fuentes, IGrupo grupos, ITarjeta tarjetas, IMuestraRepository muestras) {
+        this(iUsuario, verificador, contactos, fuentes, grupos, tarjetas, muestras, null);
     }
 
     /** Indica si existe al menos una cuenta registrada (para distinguir el primer acceso). */
@@ -173,11 +184,13 @@ public  class SUsuario {
         }
     }
 
-    /** Elimina el usuario identificado */
+    /** Elimina el usuario identificado y sus credenciales propias. */
+    @Transactional
     public Boolean eliminar(String idUsuario) throws Exception{
         try {
             Optional<MUsuario> usuarioEncontrado = this.IUsuario.findById(idUsuario);
             if (usuarioEncontrado.isPresent()){
+                if (credenciales != null) credenciales.eliminarPorUsuario(idUsuario);
                 this.IUsuario.deleteById(idUsuario);
                 return true;
             }else {
@@ -260,6 +273,11 @@ public  class SUsuario {
                 List<MMuestra> listaMuestras = muestras.findByUsuarioId(idUsuario);
                 listaMuestras.forEach(registro -> registro.setUsuarioId(nuevoId));
                 muestras.saveAll(listaMuestras);
+                if (credenciales != null) {
+                    List<MCredencial> listaCredenciales = credenciales.findByUsuario_IdUsuarioOrderByRecursoAsc(idUsuario);
+                    listaCredenciales.forEach(registro -> registro.setUsuario(nuevoUsuario));
+                    credenciales.saveAll(listaCredenciales);
+                }
                 IUsuario.delete(anterior);
                 IUsuario.flush();
                 nuevoUsuario.setCorreo(correoNuevo);

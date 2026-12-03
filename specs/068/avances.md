@@ -11,4 +11,16 @@ modelo:  DeepSeek v4.1 flash Free\nharnes : opencode\nnivel de pensamiento : low
 - Añadida `SqlAlchemyUserRepository` con consultas parametrizadas sobre `usuario`; requiere `DATABASE_URL` y las columnas `activo`/`credential_version` de la línea base refresh.
 - Añadido `scripts/generate_errors.py` y generado `ERRORES.md` desde el enum.
 - Validación: 14 tests Python pasan; Ruff, mypy, Bandit, import-linter y pip-audit pasan; catálogo de errores sincronizado.
-- Alcance pendiente en fases siguientes: MySQL real/migración de esquema, rotación de refresh, logout y dependencias de sesión; la prueba cruzada Spring↔FastAPI sigue pendiente hasta verificar la línea base y añadir el validador de tokens.
+- Alcance pendiente en fases siguientes: MySQL real/migraci?n de esquema y prueba cruzada Spring?FastAPI tras confirmar la l?nea base.
+## Fase 3 — sesión rotativa y logout — 2026-12-03
+
+- Añadida migración Alembic `068_001` para `refresh_familia`, con las mismas columnas e índices de `sql/075_refresh_familias.sql` de la rama `seguridad/refresh-tokens`.
+- Login crea una familia y guarda únicamente el hash SHA-256/Base64 del refresh; emite `FINAPP_AUTH` (15 min) y `FINAPP_REFRESH` (30 min, `Path=/usuario/refresh`).
+- Añadido `POST /usuario/refresh`: verifica firma, tipo, familia, usuario activo, versión de credenciales y vencimiento; rota hash actual/anterior bajo bloqueo transaccional, conserva el tope absoluto de 8 h y aplica gracia configurable de 15 s. Reuso fuera de gracia revoca la familia.
+- Añadido `POST /usuario/logout`, que revoca la familia de la cookie access incluso si el JWT ya venció y elimina ambas cookies.
+- Añadido `GET /usuario/activo` y dependencia pública `usuario_actual` desde `app.modules.auth.api`; las rutas protegidas validan access, estado del usuario, versión de credenciales y familia revocada. La familia reemplaza `revoked_tokens`: revocar la familia invalida todos sus access tokens.
+- Errores de sesión comparten `AUTH_SESSION_EXPIRED`; si vence el access se conserva el refresh para permitir la renovación, y si falla refresh se eliminan ambas cookies.
+- La app programa limpieza horaria de familias vencidas; el intervalo es configurable.
+- Actualizados `.env.example`, README y tareas. Si Spring ya ejecutó SQL 075, se usa `alembic stamp head`; si Alembic crea la tabla, se ejecuta `alembic upgrade head`.
+- Validación: `ruff check app migrations`, `mypy app migrations`, `compileall` y `git diff --check` pasan. No se ejecutaron tests en esta fase.
+- Pendiente operativo: aplicar/registrar migración en MySQL y cotejar el flujo contra el build desplegado; no hay `DATABASE_URL` confirmada en esta sesión.

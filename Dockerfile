@@ -9,6 +9,8 @@ WORKDIR /srv/finapp
 RUN addgroup --system finapp && adduser --system --ingroup finapp finapp
 
 COPY pyproject.toml ./
+COPY alembic.ini ./
+COPY migrations ./migrations
 COPY app ./app
 RUN pip install --no-cache-dir .
 

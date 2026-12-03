@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass
 
 from app.modules.auth.errors import AuthFailure, ErrorCode
 from app.modules.auth.passwords import PasswordVerifier
 from app.modules.auth.repository import AuthUser, UserRepository
-from app.modules.auth.tokens import AccessToken, TokenService
+from app.modules.auth.sessions import SessionRepository
+from app.modules.auth.tokens import AccessToken, SessionToken, TokenService
 from app.shared.config import Settings
 
 
@@ -15,6 +17,7 @@ from app.shared.config import Settings
 class LoginResult:
     user: AuthUser
     token: AccessToken
+    refresh_token: SessionToken
 
 
 class AuthService:
@@ -24,11 +27,13 @@ class AuthService:
         passwords: PasswordVerifier,
         tokens: TokenService,
         settings: Settings,
+        sessions: SessionRepository | None = None,
     ) -> None:
         self._users = users
         self._passwords = passwords
         self._tokens = tokens
         self.settings = settings
+        self._sessions = sessions
 
     def login(self, identifier: str, password: str) -> LoginResult:
         candidates = self._users.find_candidates(identifier)
@@ -59,8 +64,24 @@ class AuthService:
             self._users.update_password(user.id_usuario, replacement)
             user.password_hash = replacement
 
-        token = self._tokens.issue_access(user.id_usuario)
-        return LoginResult(user=user, token=token)
+        family_id = str(uuid.uuid4())
+        token = self._tokens.issue_access(user.id_usuario, family_id)
+        refresh = self._tokens.issue_refresh(
+            user.id_usuario,
+            family_id,
+            user.credential_version,
+            token.absolute_expiration_ms // 1000,
+            self.settings.jwt_refresh_inactivity_seconds,
+        )
+        if self._sessions is not None:
+            self._sessions.create_family(
+                family_id,
+                user.id_usuario,
+                self._tokens.hash_refresh(refresh.value),
+                user.credential_version,
+                token.absolute_expiration_ms // 1000,
+            )
+        return LoginResult(user=user, token=token, refresh_token=refresh)
 
     @staticmethod
     def _reject(reason: ErrorCode) -> None:

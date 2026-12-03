@@ -22,6 +22,15 @@ class Settings(BaseSettings):
     jwt_secret: str | None = Field(default=None, alias="FINAPP_JWT_SECRET")
     jwt_access_seconds: int = Field(default=900, alias="FINAPP_SESION_ACCESS_SECONDS", gt=0)
     jwt_absolute_seconds: int = Field(default=28_800, alias="FINAPP_SESION_ABSOLUTE_SECONDS", gt=0)
+    jwt_refresh_inactivity_seconds: int = Field(
+        default=1_800, alias="FINAPP_SESION_REFRESH_INACTIVITY_SECONDS", gt=0
+    )
+    jwt_refresh_grace_seconds: int = Field(
+        default=15, alias="FINAPP_SESION_REUSE_GRACE_SECONDS", ge=0
+    )
+    jwt_cleanup_seconds: int = Field(
+        default=3600, alias="FINAPP_SESION_LIMPIEZA_INTERVALO_SECONDS", gt=0
+    )
     jwt_cookie_secure: bool = Field(default=True, alias="FINAPP_JWT_COOKIE_SECURE")
     jwt_cookie_same_site: str = Field(default="Lax", alias="FINAPP_JWT_COOKIE_SAME_SITE")
 

@@ -27,9 +27,9 @@ jobs:
       - name: Install service and checks
         run: python -m pip install -e '.[dev]'
       - name: Ruff
-        run: ruff check app tests scripts
+        run: ruff check app migrations tests scripts
       - name: Mypy
-        run: mypy app
+        run: mypy app migrations
       - name: Bandit
         run: bandit -q -r app
       - name: pip-audit

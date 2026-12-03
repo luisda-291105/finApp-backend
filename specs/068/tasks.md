@@ -34,12 +34,13 @@
 
 ## Fase 3: Sesión y logout
 
-- [ ] Tabla `revoked_tokens` (Alembic)
-- [ ] Dependencia `usuario_actual` en `auth/api.py`
-- [ ] Renovación deslizante (30 min, tope 8 h)
-- [ ] `AUTH_SESSION_EXPIRED` con sus tres motivos y cookie `Max-Age=0`
-- [ ] `POST /usuario/logout`
-- [ ] Tarea periódica de limpieza de tokens vencidos
+- [x] Tabla `refresh_familia` compatible con SQL 075 de Spring (Alembic); deny-list `revoked_tokens` reemplazada por revocación de familia consultada por `usuario_actual`
+- [x] Dependencia `usuario_actual` en `auth/api.py`
+- [x] Renovación deslizante (30 min, tope 8 h, rotación y gracia de 15 s)
+- [x] `AUTH_SESSION_EXPIRED` con sus tres motivos y cookies `Max-Age=0`
+- [x] `POST /usuario/logout`
+- [x] Tarea periódica de limpieza de familias vencidas
+- [x] `POST /usuario/refresh` y `GET /usuario/activo`
 
 ## Fase 4: Límite de intentos
 

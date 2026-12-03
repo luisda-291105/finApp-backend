@@ -5,12 +5,13 @@ from __future__ import annotations
 import logging
 from collections.abc import Mapping, Sequence
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal, cast
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.shared.config import get_settings
 from app.shared.logging import request_id_context
 
 logger = logging.getLogger("finapp.auth.errors")
@@ -100,6 +101,8 @@ def _error_response(
     *,
     log_event: bool = True,
     request_id_header: str = "X-Request-ID",
+    settings: Any = None,
+    clear_refresh_cookie: bool = False,
 ) -> JSONResponse:
     public = reason.public_definition
     if log_event:
@@ -112,7 +115,7 @@ def _error_response(
                 "fields": fields or [],
             },
         )
-    return JSONResponse(
+    response = JSONResponse(
         status_code=public.http_status,
         headers={"Cache-Control": "no-store", request_id_header: request_id},
         content={
@@ -126,6 +129,32 @@ def _error_response(
             },
         },
     )
+    if public.value == ErrorCode.AUTH_SESSION_EXPIRED.value:
+        cookie_settings = settings or get_settings()
+        secure = (
+            cookie_settings.jwt_cookie_secure
+            or cookie_settings.jwt_cookie_same_site.strip().lower() == "none"
+        )
+        same_site = cookie_settings.jwt_cookie_same_site.strip().lower()
+        if same_site not in {"lax", "strict", "none"}:
+            same_site = "lax"
+        response.delete_cookie(
+            "FINAPP_AUTH",
+            path="/",
+            secure=secure,
+            httponly=True,
+            samesite=cast(Literal["lax", "strict", "none"], same_site),
+        )
+        # An expired access cookie can still be refreshed; only invalidate refresh on its endpoint.
+        if clear_refresh_cookie:
+            response.delete_cookie(
+                "FINAPP_REFRESH",
+                path="/usuario/refresh",
+                secure=secure,
+                httponly=True,
+                samesite="strict",
+            )
+    return response
 
 
 def _validation_reason(errors: Sequence[Mapping[str, Any]]) -> ErrorCode:
@@ -164,6 +193,8 @@ def register_exception_handlers(application: FastAPI) -> None:
             _request_id(request),
             error.fields,
             request_id_header=_request_id_header(request),
+            settings=getattr(request.app.state, "auth_settings", None),
+            clear_refresh_cookie=request.url.path == "/usuario/refresh",
         )
 
     @application.exception_handler(RequestValidationError)
@@ -178,6 +209,8 @@ def register_exception_handlers(application: FastAPI) -> None:
             _request_id(request),
             fields,
             request_id_header=_request_id_header(request),
+            settings=getattr(request.app.state, "auth_settings", None),
+            clear_refresh_cookie=request.url.path == "/usuario/refresh",
         )
 
     @application.exception_handler(Exception)
@@ -196,4 +229,6 @@ def register_exception_handlers(application: FastAPI) -> None:
             request_id,
             log_event=False,
             request_id_header=_request_id_header(request),
+            settings=getattr(request.app.state, "auth_settings", None),
+            clear_refresh_cookie=request.url.path == "/usuario/refresh",
         )

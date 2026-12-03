@@ -25,7 +25,11 @@ docker compose up --build -d
 
 The image health check uses `/health`. The compose file starts only the API. Login requires `DATABASE_URL` pointing at the `usuario` table with the `activo` and `credential_version` columns from the refresh-token Spring baseline.
 
-`FINAPP_JWT_SECRET` must contain Base64 for at least 32 random bytes. Access cookies use `FINAPP_JWT_COOKIE_SECURE` and `FINAPP_JWT_COOKIE_SAME_SITE`; the access lifetime defaults to 900 seconds and the absolute session limit to 28,800 seconds.
+`FINAPP_JWT_SECRET` must contain Base64 for at least 32 random bytes. Login issues `FINAPP_AUTH` access cookies and a path-limited `FINAPP_REFRESH` cookie. Refresh lifetime defaults to 1,800 seconds of inactivity, access lifetime to 900 seconds, and the family absolute limit to 28,800 seconds.
+
+Ensure `usuario.activo` and `usuario.credential_version` exist before serving auth. On a database initialized by Spring's `sql/075_refresh_familias.sql`, that script already creates the compatible `refresh_familia` table, so mark the matching Alembic revision with `alembic stamp head`. On a Python-managed schema where the table does not exist, run `alembic upgrade head`. The app periodically deletes families past absolute expiration; configure the interval with `FINAPP_SESION_LIMPIEZA_INTERVALO_SECONDS`.
+
+Session endpoints are `POST /usuario/refresh`, `POST /usuario/logout`, and `GET /usuario/activo`. Logout revokes the entire refresh family, and protected routes can import `usuario_actual` from `app.modules.auth.api`.
 
 ## CI
 

@@ -1,14 +1,17 @@
 """Application entry point for the migration service."""
 
+import asyncio
 import logging
 import re
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 
 from app.modules.auth.api import register_exception_handlers
 from app.modules.auth.api import router as auth_router
+from app.modules.auth.sessions import cleanup_expired_sessions
 from app.shared.config import Settings, get_settings
 from app.shared.logging import configure_logging, request_id_context
 
@@ -18,7 +21,29 @@ _REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or get_settings()
-    application = FastAPI(title="FinApp API", version="0.1.0")
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        async def cleanup_loop() -> None:
+            while True:
+                await asyncio.sleep(config.jwt_cleanup_seconds)
+                try:
+                    await asyncio.to_thread(cleanup_expired_sessions)
+                except Exception:
+                    logger.exception("refresh_family_cleanup_failed")
+
+        task = asyncio.create_task(cleanup_loop())
+        try:
+            yield
+        finally:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+
+    application = FastAPI(title="FinApp API", version="0.1.0", lifespan=lifespan)
+    application.state.auth_settings = config
     application.include_router(auth_router)
     register_exception_handlers(application)
 

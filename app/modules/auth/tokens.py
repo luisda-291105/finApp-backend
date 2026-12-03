@@ -4,17 +4,28 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
+import hmac
 import time
 import uuid
 from dataclasses import dataclass
 
 import jwt
 
+from app.modules.auth.errors import AuthFailure, ErrorCode
 from app.shared.config import Settings
 
 
 @dataclass(frozen=True)
 class AccessToken:
+    value: str
+    family_id: str
+    absolute_expiration_ms: int
+    max_age_seconds: int
+
+
+@dataclass(frozen=True)
+class SessionToken:
     value: str
     family_id: str
     absolute_expiration_ms: int
@@ -40,11 +51,16 @@ class TokenService:
         self.access_seconds = settings.jwt_access_seconds
         self.absolute_seconds = settings.jwt_absolute_seconds
 
-    def issue_access(self, user_id: str, family_id: str | None = None) -> AccessToken:
+    def issue_access(
+        self,
+        user_id: str,
+        family_id: str | None = None,
+        absolute_expiration: int | None = None,
+    ) -> AccessToken:
         if not user_id.strip():
             raise ValueError("El usuario no es válido.")
         issued_at = int(time.time())
-        absolute_expiration = issued_at + self.absolute_seconds
+        absolute_expiration = absolute_expiration or issued_at + self.absolute_seconds
         expiration = min(issued_at + self.access_seconds, absolute_expiration)
         family = family_id or str(uuid.uuid4())
         payload = {
@@ -54,7 +70,7 @@ class TokenService:
             "exp": expiration,
             "tipo": "access",
             "fam": family,
-            "expiraEn": absolute_expiration * 1000,
+            "expiraEn": expiration * 1000,
         }
         token = jwt.encode(payload, self._key, algorithm="HS256")
         return AccessToken(
@@ -63,3 +79,64 @@ class TokenService:
             absolute_expiration_ms=absolute_expiration * 1000,
             max_age_seconds=max(0, expiration - issued_at),
         )
+
+    def issue_refresh(
+        self,
+        user_id: str,
+        family_id: str,
+        credential_version: int,
+        absolute_expiration: int,
+        inactivity_seconds: int,
+    ) -> SessionToken:
+        now = int(time.time())
+        expiration = min(now + inactivity_seconds, absolute_expiration)
+        payload = {
+            "sub": user_id,
+            "jti": str(uuid.uuid4()),
+            "iat": now,
+            "exp": expiration,
+            "tipo": "refresh",
+            "fam": family_id,
+            "cv": credential_version,
+            "expiraEn": expiration * 1000,
+        }
+        value = jwt.encode(payload, self._key, algorithm="HS256")
+        return SessionToken(value, family_id, absolute_expiration * 1000, max(0, expiration - now))
+
+    def decode(self, value: str, expected_type: str) -> dict[str, object]:
+        try:
+            claims = jwt.decode(value, self._key, algorithms=["HS256"])
+        except jwt.ExpiredSignatureError as error:
+            raise AuthFailure(ErrorCode.INACTIVITY) from error
+        except jwt.PyJWTError as error:
+            raise AuthFailure(ErrorCode.REVOKED) from error
+        if (
+            claims.get("tipo") != expected_type
+            or not isinstance(claims.get("fam"), str)
+            or not isinstance(claims.get("sub"), str)
+        ):
+            raise AuthFailure(ErrorCode.REVOKED)
+        return claims
+
+    def decode_allow_expired(self, value: str, expected_type: str) -> dict[str, object]:
+        try:
+            claims = jwt.decode(
+                value, self._key, algorithms=["HS256"], options={"verify_exp": False}
+            )
+        except jwt.PyJWTError as error:
+            raise AuthFailure(ErrorCode.REVOKED) from error
+        if (
+            claims.get("tipo") != expected_type
+            or not isinstance(claims.get("fam"), str)
+            or not isinstance(claims.get("sub"), str)
+        ):
+            raise AuthFailure(ErrorCode.REVOKED)
+        return claims
+
+    @staticmethod
+    def hash_refresh(value: str) -> str:
+        return base64.b64encode(hashlib.sha256(value.encode("utf-8")).digest()).decode("ascii")
+
+    @staticmethod
+    def constant_hash_match(left: str, right: str) -> bool:
+        return hmac.compare_digest(left, right)

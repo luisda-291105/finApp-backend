@@ -1,0 +1,5776 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "FinApp API",
+    "description": "API REST de FinApp para autenticaciÃ³n, perfiles, fuentes y administraciÃ³n financiera. La web usa una cookie JWT HttpOnly. En Swagger UI hay dos formas de autenticarse: (1) pegando un JWT en el botÃ³n Authorize (esquema JwtFinAppBearer), o (2) ejecutando POST /usuario/login y reusando la cookie FINAPP_AUTH devuelta en Set-Cookie. El token se puede generar con docs/generar_token_swagger.py.",
+    "contact": {
+      "name": "Equipo FinApp"
+    },
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:18081",
+      "description": "Generated server url"
+    }
+  ],
+  "security": [
+    {
+      "JwtFinAppBearer": []
+    },
+    {
+      "JwtFinApp": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Tarjetas",
+      "description": "AdministraciÃ³n de tarjetas de pago."
+    },
+    {
+      "name": "Fuentes",
+      "description": "Registro y administraciÃ³n de fuentes de informaciÃ³n financiera."
+    },
+    {
+      "name": "Usuarios y sesiÃ³n",
+      "description": "Registro, inicio y cierre de sesiÃ³n JWT y administraciÃ³n del perfil."
+    },
+    {
+      "name": "Papelera Gmail",
+      "description": "Papelera de correos de Gmail"
+    },
+    {
+      "name": "Asistente",
+      "description": "Consultas informativas de la aplicaciÃ³n y del usuario autenticado."
+    },
+    {
+      "name": "Credenciales",
+      "description": "Administrador personal de contraseÃ±as y claves."
+    },
+    {
+      "name": "Grupos",
+      "description": "CreaciÃ³n y administraciÃ³n de grupos."
+    },
+    {
+      "name": "AlmacenamientoArchivos",
+      "description": "Archivos de una conexiÃ³n de almacenamiento en la nube."
+    },
+    {
+      "name": "Muestras",
+      "description": "Endpoints de muestra y datos demostrativos."
+    },
+    {
+      "name": "Contactos",
+      "description": "AdministraciÃ³n de contactos asociados a la cuenta."
+    },
+    {
+      "name": "Suscripciones",
+      "description": "Suscripciones manuales del usuario y consulta unificada con las detectadas en Gmail."
+    },
+    {
+      "name": "Almacenamiento",
+      "description": "Conexiones de almacenamiento en la nube (Google Drive, OneDrive, Nextcloud)."
+    },
+    {
+      "name": "Telegram",
+      "description": "VÃ­nculo privado y mensajerÃ­a con el bot de Telegram."
+    },
+    {
+      "name": "Movimientos",
+      "description": "Registro y consulta de movimientos contables."
+    },
+    {
+      "name": "Google Calendar",
+      "description": "ConexiÃ³n y gestiÃ³n de eventos de Google Calendar."
+    },
+    {
+      "name": "Indicadores",
+      "description": "Indicadores econÃ³micos vigentes para el dashboard."
+    },
+    {
+      "name": "Gmail",
+      "description": "ConexiÃ³n y consultas de Gmail y Google Contacts."
+    },
+    {
+      "name": "Bolsillos",
+      "description": "Operaciones de consulta y administraciÃ³n de bolsillos."
+    }
+  ],
+  "paths": {
+    "/usuario/{idUsuario}": {
+      "put": {
+        "tags": ["Usuarios y sesiÃ³n"],
+        "operationId": "modificar",
+        "parameters": [
+          {
+            "name": "idUsuario",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MUsuario"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Usuarios y sesiÃ³n"],
+        "operationId": "eliminar",
+        "parameters": [
+          {
+            "name": "idUsuario",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tarjeta/{idTarjeta}": {
+      "put": {
+        "tags": ["Tarjetas"],
+        "operationId": "actualizar",
+        "parameters": [
+          {
+            "name": "idTarjeta",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TarjetaSolicitudDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Tarjetas"],
+        "operationId": "eliminar_1",
+        "parameters": [
+          {
+            "name": "idTarjeta",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/suscripcion/{idSuscripcion}": {
+      "get": {
+        "tags": ["Suscripciones"],
+        "summary": "Consulta una suscripciÃ³n por identificador",
+        "description": "Devuelve la suscripciÃ³n indicada si pertenece al usuario de la sesiÃ³n.",
+        "operationId": "obtener",
+        "parameters": [
+          {
+            "name": "idSuscripcion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Suscripciones"],
+        "summary": "Actualiza una suscripciÃ³n manual",
+        "description": "Reemplaza los datos de una suscripciÃ³n manual del usuario de la sesiÃ³n. Las suscripciones detectadas en Gmail no se editan desde aquÃ­.",
+        "operationId": "actualizar_1",
+        "parameters": [
+          {
+            "name": "idSuscripcion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuscripcionSolicitudDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Suscripciones"],
+        "summary": "Elimina una suscripciÃ³n manual",
+        "description": "Elimina la suscripciÃ³n manual indicada. Las detectadas en Gmail se limpian al desconectar la cuenta.",
+        "operationId": "eliminar_2",
+        "parameters": [
+          {
+            "name": "idSuscripcion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/movimiento/{idMovimiento}": {
+      "put": {
+        "tags": ["Movimientos"],
+        "operationId": "actualizar_2",
+        "parameters": [
+          {
+            "name": "idMovimiento",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovimientoContableSolicitudDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Movimientos"],
+        "operationId": "eliminar_3",
+        "parameters": [
+          {
+            "name": "idMovimiento",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/grupo/{idGrupo}": {
+      "put": {
+        "tags": ["Grupos"],
+        "operationId": "modificar_1",
+        "parameters": [
+          {
+            "name": "idGrupo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idUsuario",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MGrupo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Grupos"],
+        "operationId": "eliminar_4",
+        "parameters": [
+          {
+            "name": "idGrupo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idUsuario",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/grupo/{idGrupo}/fuentes/{idFuente}": {
+      "put": {
+        "tags": ["Grupos"],
+        "operationId": "vincularFuente",
+        "parameters": [
+          {
+            "name": "idGrupo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idFuente",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idUsuario",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Grupos"],
+        "operationId": "desvincularFuente",
+        "parameters": [
+          {
+            "name": "idGrupo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idFuente",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idUsuario",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fuente/{idFuente}": {
+      "put": {
+        "tags": ["Fuentes"],
+        "operationId": "modificar_2",
+        "parameters": [
+          {
+            "name": "idFuente",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idUsuario",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MFuente"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Fuentes"],
+        "operationId": "eliminar_5",
+        "parameters": [
+          {
+            "name": "idFuente",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idUsuario",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/credencial/{idCredencial}": {
+      "get": {
+        "tags": ["Credenciales"],
+        "summary": "Consultar credencial",
+        "description": "Devuelve los datos visibles de una credencial propia, sin la contraseÃ±a.",
+        "operationId": "detalle",
+        "parameters": [
+          {
+            "name": "idCredencial",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Credenciales"],
+        "summary": "Editar credencial",
+        "description": "Actualiza una credencial propia. Sin nueva contraseÃ±a se conserva la anterior.",
+        "operationId": "actualizar_3",
+        "parameters": [
+          {
+            "name": "idCredencial",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confirmarDuplicado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredencialSolicitudDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Credenciales"],
+        "summary": "Eliminar credencial",
+        "description": "Elimina una credencial propia y su secreto asociado.",
+        "operationId": "eliminar_6",
+        "parameters": [
+          {
+            "name": "idCredencial",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/contacto/{idContacto}": {
+      "put": {
+        "tags": ["Contactos"],
+        "operationId": "actualizar_4",
+        "parameters": [
+          {
+            "name": "idContacto",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactoSolicitudDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Contactos"],
+        "operationId": "eliminar_7",
+        "parameters": [
+          {
+            "name": "idContacto",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bolsillo/{idBolsillo}": {
+      "put": {
+        "tags": ["Bolsillos"],
+        "operationId": "actualizar_5",
+        "parameters": [
+          {
+            "name": "idBolsillo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BolsilloSolicitudDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Bolsillos"],
+        "operationId": "eliminar_8",
+        "parameters": [
+          {
+            "name": "idBolsillo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/muestras/{id}": {
+      "get": {
+        "tags": ["Muestras"],
+        "operationId": "buscar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Muestras"],
+        "operationId": "actualizar_6",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MuestraCrearDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Muestras"],
+        "operationId": "eliminar_9",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/muestras/orden": {
+      "put": {
+        "tags": ["Muestras"],
+        "operationId": "reordenar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MuestraOrdenDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/muestras/agrupacion": {
+      "put": {
+        "tags": ["Muestras"],
+        "operationId": "actualizarAgrupacion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgrupacionMuestrasDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/papelera/configuracion": {
+      "get": {
+        "tags": ["Papelera Gmail"],
+        "summary": "Lee la configuraciÃ³n de la papelera",
+        "description": "Devuelve las cinco categorÃ­as (PROMOTIONS, SOCIAL, FORUMS, UPDATES con requiere_advertencia: true, SPAM), la antigÃ¼edad mÃ­nima, el lÃ­mite por ejecuciÃ³n y scope_autorizado de la cuenta. No exige el permiso ampliado.",
+        "operationId": "configuracion",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Papelera Gmail"],
+        "summary": "Actualiza la configuraciÃ³n de la papelera",
+        "description": "Actualiza las categorÃ­as activas, la antigÃ¼edad mÃ­nima, el lÃ­mite por ejecuciÃ³n y la aceptaciÃ³n de advertencias. Activar una categorÃ­a solo afecta a los correos recibidos desde ese momento. advertencia_aceptada es obligatoria (true) cuando categorias_activas incluye CATEGORY_UPDATES; si falta o es false, responde 400. Valores invÃ¡lidos responden 400 y activar categorÃ­as sin el permiso ampliado responde 409 requires_scope_authorization.",
+        "operationId": "actualizarConfiguracion",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Solicitud"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/calendarios/{calendarId}/eventos/{eventoId}": {
+      "put": {
+        "tags": ["Google Calendar"],
+        "summary": "Actualizar evento de Google Calendar",
+        "description": "Actualiza un evento existente en un calendario de la cuenta conectada.",
+        "operationId": "actualizarEvento",
+        "parameters": [
+          {
+            "name": "calendarId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cuentaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudEventoCalendarioDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Google Calendar"],
+        "summary": "Eliminar evento de Google Calendar",
+        "description": "Elimina un evento de un calendario de la cuenta conectada.",
+        "operationId": "eliminarEvento",
+        "parameters": [
+          {
+            "name": "calendarId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cuentaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usuario": {
+      "get": {
+        "tags": ["Usuarios y sesiÃ³n"],
+        "operationId": "consultaGeneral",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Usuarios y sesiÃ³n"],
+        "operationId": "adicionar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MUsuario"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usuario/logout": {
+      "post": {
+        "tags": ["Usuarios y sesiÃ³n"],
+        "operationId": "cerrarSesion",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usuario/login": {
+      "post": {
+        "tags": ["Usuarios y sesiÃ³n"],
+        "operationId": "iniciarSesion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsuarioLoginDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usuario/admin-login": {
+      "post": {
+        "tags": ["Usuarios y sesiÃ³n"],
+        "summary": "Inicio de sesiÃ³n administrativo",
+        "description": "Valida las credenciales administrativas del entorno (ADMIN_USER / ADMIN_PASSWORD) y abre una sesiÃ³n.",
+        "operationId": "iniciarSesionAdmin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsuarioLoginDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tarjeta": {
+      "get": {
+        "tags": ["Tarjetas"],
+        "operationId": "listar",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Tarjetas"],
+        "operationId": "crear",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TarjetaSolicitudDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/suscripcion": {
+      "get": {
+        "tags": ["Suscripciones"],
+        "summary": "Lista las suscripciones del usuario",
+        "description": "Devuelve primero las suscripciones manuales ordenadas por fecha de cobro y despuÃ©s las detectadas en Gmail ordenadas por actividad reciente. Use el filtro origen para limitar el resultado.",
+        "operationId": "listar_1",
+        "parameters": [
+          {
+            "name": "origen",
+            "in": "query",
+            "description": "Filtro opcional de procedencia: MANUAL o GMAIL",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Suscripciones"],
+        "summary": "Registra una suscripciÃ³n manual",
+        "description": "Crea una suscripciÃ³n manual (nombre, monto, fecha de cobro, categorÃ­a e importancia) para el usuario de la sesiÃ³n. Devuelve la suscripciÃ³n creada con su identificador.",
+        "operationId": "crear_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuscripcionSolicitudDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/movimiento": {
+      "get": {
+        "tags": ["Movimientos"],
+        "operationId": "listar_2",
+        "parameters": [
+          {
+            "name": "idBolsillo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "TODOS"
+            }
+          },
+          {
+            "name": "estadoRevision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Movimientos"],
+        "operationId": "crear_2",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovimientoContableSolicitudDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/movimiento/{idMovimiento}/confirmar-global": {
+      "post": {
+        "tags": ["Movimientos"],
+        "operationId": "confirmarGmailGlobal",
+        "parameters": [
+          {
+            "name": "idMovimiento",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/movimiento/gmail/por-revisar": {
+      "post": {
+        "tags": ["Movimientos"],
+        "operationId": "guardarCorreoPorRevisar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovimientoContableSolicitudDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/grupo": {
+      "get": {
+        "tags": ["Grupos"],
+        "operationId": "consultaGeneral_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Grupos"],
+        "operationId": "adicionar_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MGrupo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/grupo/{idGrupo}/miembros": {
+      "get": {
+        "tags": ["Grupos"],
+        "operationId": "listarMiembros",
+        "parameters": [
+          {
+            "name": "idGrupo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Grupos"],
+        "operationId": "agregarMiembro",
+        "parameters": [
+          {
+            "name": "idGrupo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/grupo/{idGrupo}/mensajes": {
+      "get": {
+        "tags": ["Grupos"],
+        "operationId": "listar_3",
+        "parameters": [
+          {
+            "name": "idGrupo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Grupos"],
+        "operationId": "enviar",
+        "parameters": [
+          {
+            "name": "idGrupo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrupoMensajeSolicitudDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fuente": {
+      "get": {
+        "tags": ["Fuentes"],
+        "operationId": "buscarTodos",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Fuentes"],
+        "operationId": "adicionar_2",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MFuente"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/credencial": {
+      "get": {
+        "tags": ["Credenciales"],
+        "summary": "Listar credenciales",
+        "description": "Devuelve las credenciales del usuario autenticado sin contraseÃ±as.",
+        "operationId": "listar_4",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Credenciales"],
+        "summary": "Crear credencial",
+        "description": "Crea una credencial asociada Ãºnicamente al usuario autenticado.",
+        "operationId": "crear_3",
+        "parameters": [
+          {
+            "name": "confirmarDuplicado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredencialSolicitudDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/contacto": {
+      "get": {
+        "tags": ["Contactos"],
+        "operationId": "listar_5",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Contactos"],
+        "operationId": "crear_4",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactoSolicitudDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/contacto/importar-google": {
+      "post": {
+        "tags": ["Contactos"],
+        "operationId": "importarGoogle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ContactoSolicitudDTO"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bolsillo": {
+      "get": {
+        "tags": ["Bolsillos"],
+        "operationId": "listar_6",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Bolsillos"],
+        "operationId": "crear_5",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BolsilloSolicitudDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/asistente/publico": {
+      "post": {
+        "tags": ["Asistente"],
+        "operationId": "conversarPublico",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeticionChat"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/asistente/confirmar": {
+      "post": {
+        "tags": ["Asistente"],
+        "operationId": "confirmar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmacionAccionAsistente"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/asistente/chat": {
+      "post": {
+        "tags": ["Asistente"],
+        "operationId": "conversar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeticionChat"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telegram/mensajes": {
+      "get": {
+        "tags": ["Telegram"],
+        "operationId": "mensajes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Telegram"],
+        "operationId": "enviarMensaje",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudMensajeTelegramDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telegram/enlace": {
+      "post": {
+        "tags": ["Telegram"],
+        "operationId": "crearEnlace",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Telegram"],
+        "operationId": "desvincular",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/muestras": {
+      "get": {
+        "tags": ["Muestras"],
+        "operationId": "listar_7",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Muestras"],
+        "operationId": "crear_6",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MuestraCrearDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/webhook/pubsub": {
+      "post": {
+        "tags": ["Gmail"],
+        "operationId": "recibirNotificacionPubSub",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonNode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/movimientos/notificaciones/confirmar": {
+      "post": {
+        "tags": ["Gmail"],
+        "operationId": "confirmarNotificacionesMovimientos",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudAlertasGmailDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/watch": {
+      "post": {
+        "tags": ["Gmail"],
+        "operationId": "activarNotificaciones",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/suscripciones/importar-lote": {
+      "post": {
+        "tags": ["Gmail"],
+        "operationId": "importarLoteSuscripcion",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/reintentar-errores": {
+      "post": {
+        "tags": ["Gmail"],
+        "operationId": "reintentarErroresCuenta",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/papelera/vista-previa": {
+      "post": {
+        "tags": ["Papelera Gmail"],
+        "summary": "Genera la vista previa de la limpieza",
+        "description": "Aplica todas las exclusiones y la lista blanca y devuelve cuÃ¡ntos correos se moverÃ­an, una muestra de remitentes agrupados por categorÃ­a y los excluidos por motivo. Fija los parÃ¡metros evaluados y el total_estimado en un vista_previa_id. Es obligatoria antes de la limpieza explÃ­cita e informativa antes de activar una categorÃ­a. Requiere el permiso ampliado (409 requires_scope_authorization); con cuota agotada responde 429.",
+        "operationId": "vistaPrevia",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VistaPreviaPapeleraDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/papelera/lista-blanca": {
+      "get": {
+        "tags": ["Papelera Gmail"],
+        "summary": "Lista la lista blanca de remitentes",
+        "description": "Devuelve los remitentes exentos de la regla automÃ¡tica de la cuenta. No exige el permiso ampliado.",
+        "operationId": "listarListaBlanca",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Papelera Gmail"],
+        "summary": "AÃ±ade un remitente a la lista blanca",
+        "description": "AÃ±ade un remitente que nunca se moverÃ¡ por la regla automÃ¡tica. Responde 201 con el remitente creado; un remitente invÃ¡lido responde 400. No exige el permiso ampliado.",
+        "operationId": "agregarRemitente",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Solicitud"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/papelera/limpieza": {
+      "post": {
+        "tags": ["Papelera Gmail"],
+        "summary": "Inicia la limpieza explÃ­cita en lote",
+        "description": "Mueve los correos ya recibidos segÃºn la vista previa referenciada, tras confirmaciÃ³n. Exige vista_previa_id, total_estimado y confirmado=true (si no, 400); un vista_previa_id inexistente o expirado responde 409. Responde 202 con lote_id y estado EN_PROCESO. Solo una limpieza por cuenta (409 limpieza_en_curso); si el conteo real difiere del confirmado, 409 conteo_cambiado; si se alcanza el lÃ­mite con remanente, 409 limite_ejecucion_alcanzado; requiere el permiso ampliado (409 requires_scope_authorization) y con cuota agotada, 429.",
+        "operationId": "iniciarLimpieza",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LimpiezaPapeleraDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/mensajes": {
+      "post": {
+        "tags": ["Gmail"],
+        "operationId": "consultarMensajes",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudMensajes"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/mensajes/{mensajeId}/restaurar": {
+      "post": {
+        "tags": ["Papelera Gmail"],
+        "summary": "Restaura un correo desde la papelera",
+        "description": "Devuelve a la bandeja de Gmail un correo que estÃ¡ en la Papelera (messages.modify removeLabelIds:[TRASH]) y lo exime de la regla automÃ¡tica. Es idempotente: repetirlo sobre un correo ya en bandeja responde 200 sin efectos adicionales. Un correo purgado responde 410; uno ya no disponible, 409 mail_unavailable; cuenta ajena, 404; sin sesiÃ³n, 401. Requiere el permiso ampliado (409 requires_scope_authorization si falta).",
+        "operationId": "restaurar",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mensajeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/mensajes/{mensajeId}/papelera": {
+      "post": {
+        "tags": ["Papelera Gmail"],
+        "summary": "Mueve un correo a la papelera",
+        "description": "Mueve a la Papelera de Gmail el correo indicado (messages.modify addLabelIds:[TRASH]); es la Ãºnica vÃ­a manual y opera sobre la cuenta de la ruta. Es idempotente: repetirlo sobre un correo ya en papelera responde 200 sin efectos adicionales. Un correo purgado responde 410; uno ya no disponible, 409 mail_unavailable; cuenta ajena, 404; sin sesiÃ³n, 401. Requiere el permiso ampliado (409 requires_scope_authorization si falta).",
+        "operationId": "mover",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mensajeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/callback": {
+      "post": {
+        "tags": ["Gmail"],
+        "operationId": "canjearCodigo",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Requested-With",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudCodigo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/disponibilidad": {
+      "post": {
+        "tags": ["Google Calendar"],
+        "summary": "Consultar disponibilidad de calendarios",
+        "description": "Devuelve los perÃ­odos ocupados de los calendarios solicitados en el intervalo indicado.",
+        "operationId": "consultarDisponibilidad",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudDisponibilidad"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/callback": {
+      "post": {
+        "tags": ["Google Calendar"],
+        "summary": "Callback de autorizaciÃ³n de Google Calendar",
+        "description": "Canjea el cÃ³digo de autorizaciÃ³n por tokens y vincula la cuenta de Google Calendar al usuario.",
+        "operationId": "callback",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Requested-With",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudCodigo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/calendarios/{calendarId}/eventos": {
+      "get": {
+        "tags": ["Google Calendar"],
+        "summary": "Consultar eventos de Google Calendar",
+        "description": "Devuelve los eventos de un calendario en el rango de fechas indicado.",
+        "operationId": "consultarEventos",
+        "parameters": [
+          {
+            "name": "calendarId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cuentaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Google Calendar"],
+        "summary": "Crear evento de Google Calendar",
+        "description": "Crea un nuevo evento en un calendario de la cuenta conectada.",
+        "operationId": "crearEvento",
+        "parameters": [
+          {
+            "name": "calendarId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cuentaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudEventoCalendarioDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/{idConexion}/archivos/{fileId}/restaurar": {
+      "post": {
+        "tags": ["AlmacenamientoArchivos"],
+        "operationId": "restaurar_1",
+        "parameters": [
+          {
+            "name": "idConexion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/{idConexion}/archivos/{fileId}/permisos": {
+      "get": {
+        "tags": ["AlmacenamientoArchivos"],
+        "operationId": "listarPermisos",
+        "parameters": [
+          {
+            "name": "idConexion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["AlmacenamientoArchivos"],
+        "operationId": "compartir",
+        "parameters": [
+          {
+            "name": "idConexion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudPermiso"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/{idConexion}/archivos/{fileId}/copiar": {
+      "post": {
+        "tags": ["AlmacenamientoArchivos"],
+        "operationId": "copiar",
+        "parameters": [
+          {
+            "name": "idConexion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudCarpeta"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/{idConexion}/archivos/subir": {
+      "post": {
+        "tags": ["AlmacenamientoArchivos"],
+        "operationId": "subir",
+        "parameters": [
+          {
+            "name": "idConexion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idPadre",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "archivo": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": ["archivo"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/{idConexion}/archivos/lote": {
+      "post": {
+        "tags": ["AlmacenamientoArchivos"],
+        "operationId": "lote",
+        "parameters": [
+          {
+            "name": "idConexion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudLote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/{idConexion}/archivos/carpeta": {
+      "post": {
+        "tags": ["AlmacenamientoArchivos"],
+        "operationId": "crearCarpeta",
+        "parameters": [
+          {
+            "name": "idConexion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudCarpeta"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/nextcloud": {
+      "post": {
+        "tags": ["Almacenamiento"],
+        "operationId": "conectarNextcloud",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConexionNextcloud"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/iniciar": {
+      "post": {
+        "tags": ["Almacenamiento"],
+        "operationId": "iniciarConexion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudIniciar"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/callback": {
+      "post": {
+        "tags": ["Almacenamiento"],
+        "operationId": "completarConexion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudCallback"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/suscripcion/{idSuscripcion}/estado": {
+      "patch": {
+        "tags": ["Suscripciones"],
+        "summary": "Activa o pausa una suscripciÃ³n manual",
+        "description": "Cambia el estado de la suscripciÃ³n: activa (true) o pausada (false).",
+        "operationId": "cambiarEstado",
+        "parameters": [
+          {
+            "name": "idSuscripcion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuscripcionEstadoDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/suscripcion/{idSuscripcion}/ajustes": {
+      "patch": {
+        "tags": ["Suscripciones"],
+        "summary": "Ajusta importancia, prioridad y apodo",
+        "description": "Actualiza los ajustes de organizaciÃ³n de cualquier suscripciÃ³n del usuario de la sesiÃ³n (manual o detectada en Gmail). Cada campo es opcional; omitirlo conserva el valor actual. importancia y prioridad aceptan Alta, Media o Baja. apodo vacÃ­o limpia el alias guardado.",
+        "operationId": "ajustar",
+        "parameters": [
+          {
+            "name": "idSuscripcion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuscripcionAjustesDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/{idConexion}/archivos/{fileId}": {
+      "get": {
+        "tags": ["AlmacenamientoArchivos"],
+        "operationId": "metadatos",
+        "parameters": [
+          {
+            "name": "idConexion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["AlmacenamientoArchivos"],
+        "operationId": "aPapelera",
+        "parameters": [
+          {
+            "name": "idConexion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["AlmacenamientoArchivos"],
+        "operationId": "actualizar_7",
+        "parameters": [
+          {
+            "name": "idConexion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudActualizar"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usuario/nombre/{nombre}": {
+      "get": {
+        "tags": ["Usuarios y sesiÃ³n"],
+        "operationId": "buscarPorNombre",
+        "parameters": [
+          {
+            "name": "nombre",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usuario/id/{idUsuario}": {
+      "get": {
+        "tags": ["Usuarios y sesiÃ³n"],
+        "operationId": "consultaPorId",
+        "parameters": [
+          {
+            "name": "idUsuario",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usuario/hay-registrados": {
+      "get": {
+        "tags": ["Usuarios y sesiÃ³n"],
+        "summary": "Estado del registro",
+        "description": "Indica si ya existe al menos una cuenta registrada. No requiere sesiÃ³n.",
+        "operationId": "hayRegistrados",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usuario/activo": {
+      "get": {
+        "tags": ["Usuarios y sesiÃ³n"],
+        "operationId": "usuarioActivo",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tarjeta/{idTarjeta}/movimientos": {
+      "get": {
+        "tags": ["Tarjetas"],
+        "operationId": "historialMovimientos",
+        "parameters": [
+          {
+            "name": "idTarjeta",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tarjeta/usuario/{idUsuario}": {
+      "get": {
+        "tags": ["Tarjetas"],
+        "operationId": "listarPorUsuario",
+        "parameters": [
+          {
+            "name": "idUsuario",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tarjeta/titular/{titular}": {
+      "get": {
+        "tags": ["Tarjetas"],
+        "operationId": "buscarPorTitular",
+        "parameters": [
+          {
+            "name": "titular",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tarjeta/id/{idTarjeta}": {
+      "get": {
+        "tags": ["Tarjetas"],
+        "operationId": "detalle_1",
+        "parameters": [
+          {
+            "name": "idTarjeta",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tarjeta/entidad/{entidad}": {
+      "get": {
+        "tags": ["Tarjetas"],
+        "operationId": "buscarPorEntidad",
+        "parameters": [
+          {
+            "name": "entidad",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/suscripcion/recurrentes": {
+      "get": {
+        "tags": ["Suscripciones"],
+        "summary": "Lista los cobros recurrentes del usuario",
+        "description": "Devuelve un cobro por cada suscripciÃ³n activa que tenga monto y fecha de cobro, ordenados por la fecha del prÃ³ximo cobro. Como la suscripciÃ³n no guarda periodicidad, se informa una frecuencia mensual estimada.",
+        "operationId": "listarRecurrentes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/movimiento/resumen": {
+      "get": {
+        "tags": ["Movimientos"],
+        "operationId": "resumir",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/movimiento/resumen-global": {
+      "get": {
+        "tags": ["Movimientos"],
+        "operationId": "resumenGlobal",
+        "parameters": [
+          {
+            "name": "mes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/movimiento/recurrentes": {
+      "get": {
+        "tags": ["Movimientos"],
+        "operationId": "detectarRecurrentes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/movimiento/correos": {
+      "get": {
+        "tags": ["Movimientos"],
+        "operationId": "correosImportados",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/grupo/usuarios/buscar": {
+      "get": {
+        "tags": ["Grupos"],
+        "operationId": "buscarUsuarios",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/grupo/usuario/{idUsuario}": {
+      "get": {
+        "tags": ["Grupos"],
+        "operationId": "buscarPorUsuario",
+        "parameters": [
+          {
+            "name": "idUsuario",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/grupo/nombre/{nombre}": {
+      "get": {
+        "tags": ["Grupos"],
+        "operationId": "buscarPorNombre_1",
+        "parameters": [
+          {
+            "name": "nombre",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/grupo/id/{idGrupo}": {
+      "get": {
+        "tags": ["Grupos"],
+        "operationId": "buscarPorId",
+        "parameters": [
+          {
+            "name": "idGrupo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fuente/usuario/{idUsuario}": {
+      "get": {
+        "tags": ["Fuentes"],
+        "operationId": "buscarPorUsuario_1",
+        "parameters": [
+          {
+            "name": "idUsuario",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fuente/tipo/{tipo}": {
+      "get": {
+        "tags": ["Fuentes"],
+        "operationId": "buscarPorTipo",
+        "parameters": [
+          {
+            "name": "tipo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fuente/id/{idFuente}": {
+      "get": {
+        "tags": ["Fuentes"],
+        "operationId": "buscarPorId_1",
+        "parameters": [
+          {
+            "name": "idFuente",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/credencial/{idCredencial}/imagen": {
+      "get": {
+        "tags": ["Credenciales"],
+        "summary": "Consultar imagen",
+        "description": "Entrega la imagen asociada a una credencial propia sin exponer la contraseÃ±a.",
+        "operationId": "imagen",
+        "parameters": [
+          {
+            "name": "idCredencial",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/credencial/{idCredencial}/contrasena": {
+      "get": {
+        "tags": ["Credenciales"],
+        "summary": "Revelar contraseÃ±a",
+        "description": "Descifra la contraseÃ±a de una credencial propia. La respuesta no debe almacenarse en cachÃ©.",
+        "operationId": "revelar",
+        "parameters": [
+          {
+            "name": "idCredencial",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/credencial/buscar": {
+      "get": {
+        "tags": ["Credenciales"],
+        "summary": "Buscar credenciales",
+        "description": "Busca por identificador del recurso o usuario de acceso entre las credenciales propias.",
+        "operationId": "buscar_1",
+        "parameters": [
+          {
+            "name": "termino",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/credencial/buscar-ia": {
+      "get": {
+        "tags": ["Credenciales"],
+        "summary": "Buscar credenciales por sitio con IA",
+        "description": "Interpreta una consulta por dominio o sitio y devuelve solo las credenciales propias coincidentes. La IA solo recibe dominios; nunca usuarios de acceso ni contraseÃ±as.",
+        "operationId": "buscarConIA",
+        "parameters": [
+          {
+            "name": "consulta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/contacto/usuario/{idUsuario}": {
+      "get": {
+        "tags": ["Contactos"],
+        "operationId": "listarPorUsuario_1",
+        "parameters": [
+          {
+            "name": "idUsuario",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/contacto/telefono/{telefono}": {
+      "get": {
+        "tags": ["Contactos"],
+        "operationId": "buscarPorTelefono",
+        "parameters": [
+          {
+            "name": "telefono",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/contacto/nota/{nota}": {
+      "get": {
+        "tags": ["Contactos"],
+        "operationId": "buscarPorNota",
+        "parameters": [
+          {
+            "name": "nota",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/contacto/nombre/{nombre}": {
+      "get": {
+        "tags": ["Contactos"],
+        "operationId": "buscarPorNombre_2",
+        "parameters": [
+          {
+            "name": "nombre",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/contacto/id/{idContacto}": {
+      "get": {
+        "tags": ["Contactos"],
+        "operationId": "detalle_2",
+        "parameters": [
+          {
+            "name": "idContacto",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bolsillo/por-revisar": {
+      "get": {
+        "tags": ["Bolsillos"],
+        "operationId": "obtenerPorRevisar",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telegram/estado": {
+      "get": {
+        "tags": ["Telegram"],
+        "operationId": "estado",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/indicadores/trm": {
+      "get": {
+        "tags": ["Indicadores"],
+        "operationId": "trm",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/suscripciones": {
+      "get": {
+        "tags": ["Gmail"],
+        "operationId": "listarSuscripciones",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/movimientos/notificaciones": {
+      "get": {
+        "tags": ["Gmail"],
+        "operationId": "listarNotificacionesMovimientos",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas": {
+      "get": {
+        "tags": ["Gmail"],
+        "operationId": "listarCuentas",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/suscripciones/mensajes": {
+      "get": {
+        "tags": ["Gmail"],
+        "operationId": "listarMensajesSuscripcion",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "correo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/suscripciones/lotes/{loteId}": {
+      "get": {
+        "tags": ["Gmail"],
+        "operationId": "consultarLoteSuscripcion",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "loteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/papelera": {
+      "get": {
+        "tags": ["Papelera Gmail"],
+        "summary": "Lista la papelera en vivo",
+        "description": "Consulta Gmail en vivo (messages.list?q=in:trash) y devuelve los correos en la Papelera de la cuenta, incluidos los nunca sincronizados. Pagina con el parÃ¡metro page_token y responde siguiente_page_token. Una papelera vacÃ­a responde 200 con correos: []; un fallo de Gmail responde 502/503 y no se presenta como papelera vacÃ­a. Requiere el permiso ampliado (409 requires_scope_authorization si falta).",
+        "operationId": "listar_8",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/papelera/limpieza/{loteId}": {
+      "get": {
+        "tags": ["Papelera Gmail"],
+        "summary": "Consulta el estado de una limpieza",
+        "description": "Devuelve el estado del lote de limpieza (EN_PROCESO, COMPLETADO o FALLIDO) y los conteos total, movidos, omitidos y fallidos. Responde 404 si el lote no existe o no es de la cuenta. Requiere el permiso ampliado (409 requires_scope_authorization si falta).",
+        "operationId": "consultarLimpieza",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "loteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/mensajes/{mensajeId}/contenido": {
+      "get": {
+        "tags": ["Gmail"],
+        "operationId": "obtenerContenidoMensaje",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mensajeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/estado": {
+      "get": {
+        "tags": ["Gmail"],
+        "operationId": "consultarEstadoCorreos",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/contactos": {
+      "get": {
+        "tags": ["Gmail"],
+        "operationId": "consultarContactosGoogle",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/contactos/permiso": {
+      "get": {
+        "tags": ["Gmail"],
+        "operationId": "verificarPermisoContactos",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/conexion": {
+      "get": {
+        "tags": ["Gmail"],
+        "operationId": "obtenerConexionCuenta",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/conexion": {
+      "get": {
+        "tags": ["Gmail"],
+        "operationId": "obtenerConexion",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Gmail"],
+        "operationId": "desconectar",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/cuentas": {
+      "get": {
+        "tags": ["Google Calendar"],
+        "summary": "Listar cuentas de Google Calendar",
+        "description": "Devuelve las cuentas de Google Calendar vinculadas al usuario autenticado.",
+        "operationId": "listarCuentas_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/cuentas/{cuentaId}/estado": {
+      "get": {
+        "tags": ["Google Calendar"],
+        "summary": "Estado de conexiÃ³n de Google Calendar",
+        "description": "Indica si la cuenta de Google Calendar estÃ¡ conectada y cuÃ¡ndo expira el token.",
+        "operationId": "estadoCuenta",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/calendarios": {
+      "get": {
+        "tags": ["Google Calendar"],
+        "summary": "Listar calendarios de Google",
+        "description": "Devuelve los calendarios accesibles de la cuenta de Google Calendar conectada.",
+        "operationId": "listarCalendarios",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/autorizacion": {
+      "get": {
+        "tags": ["Google Calendar"],
+        "summary": "URL de autorizaciÃ³n de Google Calendar",
+        "description": "Genera la URL de consentimiento de Google con los alcances de calendario.",
+        "operationId": "obtenerUrlAutorizacion",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones": {
+      "get": {
+        "tags": ["Almacenamiento"],
+        "operationId": "listarConexiones",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/{idConexion}/archivos": {
+      "get": {
+        "tags": ["AlmacenamientoArchivos"],
+        "operationId": "listar_9",
+        "parameters": [
+          {
+            "name": "idConexion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "carpetaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vista",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "busqueda",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ordenCampo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ordenDireccion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/{idConexion}/archivos/{fileId}/previsualizacion": {
+      "get": {
+        "tags": ["AlmacenamientoArchivos"],
+        "operationId": "previsualizacion",
+        "parameters": [
+          {
+            "name": "idConexion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/{idConexion}/archivos/{fileId}/contenido": {
+      "get": {
+        "tags": ["AlmacenamientoArchivos"],
+        "operationId": "contenido",
+        "parameters": [
+          {
+            "name": "idConexion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "descargar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/grupo/{idGrupo}/miembros/{idUsuarioMiembro}": {
+      "delete": {
+        "tags": ["Grupos"],
+        "operationId": "eliminarMiembro",
+        "parameters": [
+          {
+            "name": "idGrupo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idUsuarioMiembro",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}": {
+      "delete": {
+        "tags": ["Gmail"],
+        "operationId": "eliminarCuenta",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gmail/cuentas/{cuentaId}/papelera/lista-blanca/{remitenteId}": {
+      "delete": {
+        "tags": ["Papelera Gmail"],
+        "summary": "Quita un remitente de la lista blanca",
+        "description": "Elimina de la lista blanca el remitente indicado. Responde 204 sin cuerpo; si el remitente no estÃ¡ en la lista, 404. No exige el permiso ampliado.",
+        "operationId": "eliminarRemitente",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "remitenteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/cuentas/{cuentaId}": {
+      "delete": {
+        "tags": ["Google Calendar"],
+        "summary": "Desconectar cuenta de Google Calendar",
+        "description": "Elimina los tokens almacenados y marca la cuenta como desconectada.",
+        "operationId": "desconectarCuenta",
+        "parameters": [
+          {
+            "name": "cuentaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/conexion": {
+      "delete": {
+        "tags": ["Google Calendar"],
+        "summary": "Desconectar todas las cuentas de Google Calendar",
+        "description": "Elimina los tokens de todas las cuentas de Google Calendar del usuario.",
+        "operationId": "desconectarTodas",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/{id}": {
+      "delete": {
+        "tags": ["Almacenamiento"],
+        "operationId": "desconectar_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/{idConexion}/archivos/{fileId}/permisos/{permisoId}": {
+      "delete": {
+        "tags": ["AlmacenamientoArchivos"],
+        "operationId": "revocarPermiso",
+        "parameters": [
+          {
+            "name": "idConexion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "permisoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/{idConexion}/archivos/{fileId}/permanente": {
+      "delete": {
+        "tags": ["AlmacenamientoArchivos"],
+        "operationId": "eliminarDefinitivo",
+        "parameters": [
+          {
+            "name": "idConexion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacenamiento/conexiones/{idConexion}/archivos/papelera": {
+      "delete": {
+        "tags": ["AlmacenamientoArchivos"],
+        "operationId": "vaciarPapelera",
+        "parameters": [
+          {
+            "name": "idConexion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "MUsuario": {
+        "type": "object",
+        "properties": {
+          "idUsuario": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "correo": {
+            "type": "string"
+          },
+          "telefono": {
+            "type": "string"
+          },
+          "contrasena": {
+            "type": "string"
+          },
+          "fechaCreacion": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "TarjetaSolicitudDTO": {
+        "type": "object",
+        "properties": {
+          "titular": {
+            "type": "string"
+          },
+          "numero": {
+            "type": "string"
+          },
+          "expiracion": {
+            "type": "string",
+            "format": "date"
+          },
+          "entidad": {
+            "type": "string"
+          },
+          "tipoCuenta": {
+            "type": "string"
+          }
+        }
+      },
+      "SuscripcionSolicitudDTO": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string"
+          },
+          "monto": {
+            "type": "number"
+          },
+          "fechaCobro": {
+            "type": "string",
+            "format": "date"
+          },
+          "categoria": {
+            "type": "string"
+          },
+          "importancia": {
+            "type": "string"
+          },
+          "activa": {
+            "type": "boolean"
+          },
+          "prioridad": {
+            "type": "string"
+          },
+          "apodo": {
+            "type": "string"
+          }
+        }
+      },
+      "MovimientoContableSolicitudDTO": {
+        "type": "object",
+        "properties": {
+          "idBolsillo": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date"
+          },
+          "monto": {
+            "type": "number"
+          },
+          "categoria": {
+            "type": "string"
+          },
+          "concepto": {
+            "type": "string"
+          },
+          "origenTipo": {
+            "type": "string"
+          },
+          "origenId": {
+            "type": "string"
+          },
+          "origenNombre": {
+            "type": "string"
+          },
+          "cuentaOrigen": {
+            "type": "string"
+          }
+        }
+      },
+      "MFuente": {
+        "type": "object",
+        "properties": {
+          "idFuente": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "contenido": {
+            "type": "string"
+          },
+          "estado": {
+            "type": "boolean"
+          },
+          "fechaCreacion": {
+            "type": "string",
+            "format": "date"
+          },
+          "usuario": {
+            "$ref": "#/components/schemas/MUsuario"
+          }
+        }
+      },
+      "MGrupo": {
+        "type": "object",
+        "properties": {
+          "idGrupo": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "estado": {
+            "type": "boolean"
+          },
+          "fechaCreacion": {
+            "type": "string",
+            "format": "date"
+          },
+          "usuario": {
+            "$ref": "#/components/schemas/MUsuario"
+          },
+          "fuentes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MFuente"
+            }
+          }
+        }
+      },
+      "CredencialSolicitudDTO": {
+        "type": "object",
+        "properties": {
+          "imagen": {
+            "type": "string"
+          },
+          "recurso": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "dominio": {
+            "type": "string"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "usuario": {
+            "type": "string"
+          },
+          "contrasena": {
+            "type": "string"
+          }
+        }
+      },
+      "ContactoSolicitudDTO": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string"
+          },
+          "telefono": {
+            "type": "string"
+          },
+          "notas": {
+            "type": "string"
+          },
+          "correo": {
+            "type": "string"
+          },
+          "origen": {
+            "type": "string"
+          },
+          "cargo": {
+            "type": "string"
+          },
+          "empresa": {
+            "type": "string"
+          },
+          "correoOrigen": {
+            "type": "string"
+          }
+        }
+      },
+      "BolsilloSolicitudDTO": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string"
+          },
+          "estado": {
+            "type": "boolean"
+          },
+          "montoObjetivo": {
+            "type": "number"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "origenes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MuestraCrearDTO": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "datos": {
+            "type": "string"
+          }
+        }
+      },
+      "MuestraOrdenDTO": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "AgrupacionMuestrasDTO": {
+        "type": "object",
+        "properties": {
+          "idAgrupacion": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "Solicitud": {
+        "type": "object",
+        "properties": {
+          "categorias_activas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "antiguedad_minima_dias": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limite_por_ejecucion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "advertencia_aceptada": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SolicitudEventoCalendarioDTO": {
+        "type": "object",
+        "properties": {
+          "calendarioId": {
+            "type": "string"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "inicio": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fin": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "zonaHoraria": {
+            "type": "string"
+          }
+        }
+      },
+      "UsuarioLoginDTO": {
+        "type": "object",
+        "properties": {
+          "identificador": {
+            "type": "string"
+          },
+          "contrasena": {
+            "type": "string"
+          }
+        }
+      },
+      "GrupoMensajeSolicitudDTO": {
+        "type": "object",
+        "properties": {
+          "texto": {
+            "type": "string"
+          }
+        }
+      },
+      "PeticionChat": {
+        "type": "object",
+        "properties": {
+          "mensaje": {
+            "type": "string"
+          },
+          "historial": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TurnoChat"
+            }
+          }
+        }
+      },
+      "TurnoChat": {
+        "type": "object",
+        "properties": {
+          "rol": {
+            "type": "string"
+          },
+          "contenido": {
+            "type": "string"
+          }
+        }
+      },
+      "ConfirmacionAccionAsistente": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "SolicitudMensajeTelegramDTO": {
+        "type": "object",
+        "properties": {
+          "texto": {
+            "type": "string"
+          },
+          "grupo": {
+            "type": "string"
+          }
+        }
+      },
+      "JsonNode": {},
+      "SolicitudAlertasGmailDTO": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "VistaPreviaPapeleraDTO": {
+        "type": "object",
+        "properties": {
+          "categorias": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "antiguedad_minima_dias": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "LimpiezaPapeleraDTO": {
+        "type": "object",
+        "properties": {
+          "vista_previa_id": {
+            "type": "string"
+          },
+          "total_estimado": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "confirmado": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SolicitudMensajes": {
+        "type": "object",
+        "properties": {
+          "fuentes_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SolicitudCodigo": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expected_account_id": {
+            "type": "string"
+          }
+        }
+      },
+      "SolicitudDisponibilidad": {
+        "type": "object",
+        "properties": {
+          "calendariosIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "desde": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hasta": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SolicitudPermiso": {
+        "type": "object",
+        "properties": {
+          "rol": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        }
+      },
+      "SolicitudCarpeta": {
+        "type": "object",
+        "properties": {
+          "carpetaId": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          }
+        }
+      },
+      "SolicitudLote": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ConexionNextcloud": {
+        "type": "object",
+        "properties": {
+          "urlServidor": {
+            "type": "string"
+          },
+          "usuario": {
+            "type": "string"
+          },
+          "credencial": {
+            "type": "string"
+          }
+        }
+      },
+      "SolicitudIniciar": {
+        "type": "object",
+        "properties": {
+          "proveedor": {
+            "type": "string"
+          }
+        }
+      },
+      "SolicitudCallback": {
+        "type": "object",
+        "properties": {
+          "proveedor": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "SuscripcionEstadoDTO": {
+        "type": "object",
+        "properties": {
+          "activa": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SuscripcionAjustesDTO": {
+        "type": "object",
+        "properties": {
+          "importancia": {
+            "type": "string"
+          },
+          "prioridad": {
+            "type": "string"
+          },
+          "apodo": {
+            "type": "string"
+          }
+        }
+      },
+      "SolicitudActualizar": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string"
+          },
+          "idNuevoPadre": {
+            "type": "string"
+          },
+          "destacar": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "JwtFinAppBearer": {
+        "type": "http",
+        "description": "JWT de la sesiÃ³n. Pega aquÃ­ el valor del token (sin la palabra Bearer). Genera uno con: python docs/generar_token_swagger.py \u003cidUsuario\u003e",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
+      "JwtFinApp": {
+        "type": "apiKey",
+        "description": "Cookie HttpOnly con el JWT emitido por POST /usuario/login. Swagger UI debe abrirse desde el mismo origen del backend.",
+        "name": "FINAPP_AUTH",
+        "in": "cookie"
+      }
+    }
+  }
+}

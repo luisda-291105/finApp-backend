@@ -1,0 +1,78 @@
+## Fase 0: Base del proyecto
+
+- [x] Inventario del Spring Boot (`/usuario/*`, dependencias y diferencias entre ramas) — `inventario-spring.md`; falta verificar esquema y build desplegado
+- [x] Exportar OpenAPI completo de Spring desde la rama `migracion-login` — `openapi-spring-migracion-login.json` (128 rutas); falta cotejarlo con el build desplegado
+- [x] Repo con `app/modules/auth/` y `app/shared/`
+- [x] Dockerfile y `docker-compose.yml`
+- [x] Configuración por entorno (`.env`, `.env.example`)
+- [x] CI: `ruff`, `mypy`, `bandit`, `pip-audit`, `semgrep`, `gitleaks`, `trivy`, `import-linter`
+- [x] Rama protegida con PR y checks obligatorios
+- [x] Logs estructurados con `request_id`
+
+## Fase 1: Tests de caracterización contra Spring
+
+- [x] Login válido con id, correo, teléfono y nombre (caracterizado en `migracion-login`)
+- [x] Contraseña incorrecta: 401 (caracterizado en `migracion-login`)
+- [x] Inactividad mayor a 30 min: 401 y cookie expirada (caracterizado en `migracion-login`)
+- [x] Expiración absoluta de 8 h: 401 (caracterizado en `migracion-login`)
+- [x] Request activa: cookie renovada sin mover la expiración absoluta (caracterizado en `migracion-login`)
+- [x] Logout: `jti` revocado y `Max-Age=0` (caracterizado en `migracion-login`)
+- [x] Contraseña legacy: entra y se rehashea (caracterizado en `migracion-login`)
+- [ ] Token de Spring validado por FastAPI y viceversa (pendiente: FastAPI aún no implementa el validador JWT; la fase 1 solo caracteriza Spring)
+
+## Fase 2: Login, JWT y errores
+
+- [ ] Tests: los cuatro fallos de credenciales, misma respuesta y mismo tiempo
+- [ ] Enum único de errores (público e interno)
+- [ ] Manejador global de errores y formato `RespuestaModalDTO`
+- [ ] Schemas Pydantic con `extra="forbid"` y límites de longitud
+- [ ] Verificador de hash (PBKDF2 y legacy)
+- [ ] Hash ficticio si el usuario no existe
+- [ ] JWT HS256 y cookie `FINAPP_AUTH`
+- [ ] `POST /usuario/login`
+- [ ] Script que genera `ERRORES.md`
+
+## Fase 3: Sesión y logout
+
+- [ ] Tabla `revoked_tokens` (Alembic)
+- [ ] Dependencia `usuario_actual` en `auth/api.py`
+- [ ] Renovación deslizante (30 min, tope 8 h)
+- [ ] `AUTH_SESSION_EXPIRED` con sus tres motivos y cookie `Max-Age=0`
+- [ ] `POST /usuario/logout`
+- [ ] Tarea periódica de limpieza de tokens vencidos
+
+## Fase 4: Límite de intentos
+
+- [ ] Tabla `login_lockouts` (Alembic)
+- [ ] Interfaz `RateLimitStore` e implementación MySQL
+- [ ] Tres capas: identificador + IP, cuenta, IP
+- [ ] Reposo escalonado (15 min, 30 min, 1 h, 24 h)
+- [ ] 429 con `Retry-After` durante el reposo
+- [ ] `CF-Connecting-IP` solo desde rangos de Cloudflare
+- [ ] Tests: inexistente bloqueado igual, reposo no se extiende, éxito limpia solo identificador + IP
+
+## Fase 5: Registro y contraseñas
+
+- [ ] `POST /usuario` sin revelar si el correo existe
+- [ ] Rehash a Argon2id en login exitoso
+- [ ] Métrica de contraseñas legacy restantes
+- [ ] Quitar soporte legacy al llegar a 0
+
+## Fase 6: Seguridad
+
+- [ ] Middleware de cabeceras de seguridad
+- [ ] Validación de Origin/Referer
+- [ ] Cloudflare: WAF y rate limiting por ruta
+- [ ] Servidor acepta solo tráfico de Cloudflare
+- [ ] Renovate o Dependabot
+- [ ] Schemathesis contra el OpenAPI
+- [ ] Auditoría externa con MCP
+- [ ] 0 vulnerabilidades críticas
+
+## Fase 7: Producción controlada
+
+- [ ] Proxy que reparte rutas entre Spring y FastAPI
+- [ ] Pruebas en el servidor físico
+- [ ] Canary en AWS: 5 % → 25 % → 100 %
+- [ ] Login enrutado a un solo backend a la vez
+- [ ] Prueba de rollback antes del 100 %

@@ -1,0 +1,26 @@
+"""Typed environment settings for the FastAPI service."""
+
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore",
+    )
+
+    app_env: str = Field(default="local", alias="APP_ENV")
+    log_level: str = Field(default="INFO", alias="LOG_LEVEL")
+    request_id_header: str = Field(default="X-Request-ID", alias="REQUEST_ID_HEADER")
+    api_port: int = Field(default=8000, alias="API_PORT", ge=1, le=65535)
+    database_url: str | None = Field(default=None, alias="DATABASE_URL")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

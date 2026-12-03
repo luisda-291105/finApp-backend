@@ -1,0 +1,1 @@
+"""Authentication module public boundary."""

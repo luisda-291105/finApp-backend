@@ -1,0 +1,55 @@
+name: FastAPI quality gates
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-quality:
+    name: Python quality gates
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - name: Install service and checks
+        run: python -m pip install -e '.[dev]'
+      - name: Ruff
+        run: ruff check app tests
+      - name: Mypy
+        run: mypy app
+      - name: Bandit
+        run: bandit -q -r app
+      - name: pip-audit
+        run: pip-audit --skip-editable
+      - name: Semgrep
+        run: semgrep scan --config p/python --error app
+      - name: Import boundaries
+        run: lint-imports
+      - name: Tests
+        run: pytest -q
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          skip-dirs: .git,target,src
+          exit-code: '1'
+          severity: CRITICAL,HIGH

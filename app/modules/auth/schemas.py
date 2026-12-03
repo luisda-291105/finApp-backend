@@ -28,12 +28,51 @@ class LoginRequest(BaseModel):
         return value
 
 
+class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    idUsuario: str = Field(min_length=1, max_length=36)
+    nombre: str = Field(min_length=1, max_length=100)
+    correo: str | None = Field(default=None, max_length=255)
+    telefono: str | None = Field(default=None, max_length=30)
+    contrasena: str = Field(min_length=8, max_length=128)
+    fechaCreacion: date | None = None
+
+    @field_validator("idUsuario", "nombre")
+    @classmethod
+    def strip_required_values(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("required value")
+        return value
+
+    @field_validator("correo", "telefono", mode="before")
+    @classmethod
+    def normalize_optional_contact(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("contrasena")
+    @classmethod
+    def reject_blank_password(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("password is required")
+        return value
+
+
 class UserSummary(BaseModel):
     idUsuario: str
     nombre: str
     fechaCreacion: date
     correo: str | None
     telefono: str | None
+
+
+class UserCreated(BaseModel):
+    idUsuario: str
+    nombre: str
+    fechaCreacion: date
 
 
 class ResponseModal(BaseModel):

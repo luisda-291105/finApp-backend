@@ -13,7 +13,13 @@ from app.modules.auth.rate_limit import (
     get_rate_limit_store,
 )
 from app.modules.auth.repository import UserRepository, get_user_repository
-from app.modules.auth.schemas import LoginRequest, ResponseModal, UserSummary
+from app.modules.auth.schemas import (
+    LoginRequest,
+    RegisterRequest,
+    ResponseModal,
+    UserCreated,
+    UserSummary,
+)
 from app.modules.auth.service import AuthService
 from app.modules.auth.sessions import SessionRepository, SessionService, get_session_repository
 from app.modules.auth.tokens import TokenService
@@ -88,6 +94,36 @@ def login(
             correo=user.correo,
             telefono=user.telefono,
         ),
+    )
+
+
+@router.post("", response_model=UserCreated, status_code=201)
+def register_user(
+    registration: RegisterRequest,
+    auth: AuthService = Depends(get_auth_service),  # noqa: B008
+) -> UserCreated:
+    user = auth.register(
+        registration.idUsuario,
+        registration.nombre,
+        registration.correo,
+        registration.telefono,
+        registration.contrasena,
+    )
+    return UserCreated(
+        idUsuario=user.id_usuario,
+        nombre=user.nombre,
+        fechaCreacion=user.fecha_creacion,
+    )
+
+
+@router.get("/hay-registrados", response_model=ResponseModal)
+def registered_users_state(
+    users: UserRepository = Depends(get_user_repository),  # noqa: B008
+) -> ResponseModal:
+    return ResponseModal(
+        tipo="exito",
+        mensaje="Estado del registro consultado.",
+        datos={"hayUsuarios": users.has_registered_users()},
     )
 
 

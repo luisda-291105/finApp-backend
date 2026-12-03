@@ -97,6 +97,14 @@ class AuthFailure(Exception):
         super().__init__(reason.value)
 
 
+class RegistrationFailure(Exception):
+    def __init__(self, status_code: int, message: str, field: str | None = None) -> None:
+        self.status_code = status_code
+        self.message = message
+        self.field = field
+        super().__init__(message)
+
+
 def _error_response(
     reason: ErrorCode,
     request_id: str,
@@ -189,6 +197,29 @@ def _request_id_header(request: Request) -> str:
 
 
 def register_exception_handlers(application: FastAPI) -> None:
+    @application.exception_handler(RegistrationFailure)
+    async def registration_failure_handler(
+        request: Request, error: RegistrationFailure
+    ) -> JSONResponse:
+        request_id = _request_id(request)
+        logger.info(
+            "registration_rejected",
+            extra={"request_id": request_id, "status": error.status_code, "field": error.field},
+        )
+        return JSONResponse(
+            status_code=error.status_code,
+            headers={
+                "Cache-Control": "no-store",
+                _request_id_header(request): request_id,
+            },
+            content={
+                "tipo": "error",
+                "mensaje": error.message,
+                "campo": error.field,
+                "datos": None,
+            },
+        )
+
     @application.exception_handler(AuthFailure)
     async def auth_failure_handler(request: Request, error: AuthFailure) -> JSONResponse:
         response = _error_response(

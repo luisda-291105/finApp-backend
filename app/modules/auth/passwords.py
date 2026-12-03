@@ -20,6 +20,10 @@ class PasswordVerifier:
     def __init__(self) -> None:
         self._argon2 = PasswordHash.recommended()
         self.dummy_hash = self._argon2.hash(secrets.token_urlsafe(32))
+        self.legacy_support_enabled = True
+
+    def disable_legacy_support(self) -> None:
+        self.legacy_support_enabled = False
 
     def hash_password(self, password: str) -> str:
         return self._argon2.hash(password)
@@ -43,6 +47,8 @@ class PasswordVerifier:
         if stored is None:
             return False, False
         if stored.startswith(self.PBKDF2_PREFIX):
+            if not self.legacy_support_enabled:
+                return False, False
             verified = self._verify_pbkdf2(password, stored)
             return verified, verified
         if stored.startswith("$argon2"):
@@ -51,6 +57,8 @@ class PasswordVerifier:
                 return verified, replacement is not None
             except (PwdlibError, ValueError, TypeError):
                 return False, False
+        if not self.legacy_support_enabled:
+            return False, False
         try:
             matches = hmac.compare_digest(password.encode("utf-8"), stored.encode("utf-8"))
         except (UnicodeError, TypeError):

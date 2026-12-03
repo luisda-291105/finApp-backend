@@ -146,7 +146,7 @@ Una tarea periódica dentro de la app borra lo vencido. La lógica va detrás de
 |---|---|
 |SQL injection|SQLAlchemy con consultas parametrizadas y regla de Semgrep que prohíbe f-strings en SQL|
 |Enumeración de cuentas|Mismo status, código, mensaje y tiempo en los cuatro fallos de credenciales|
-|Registro|No debe revelar si un correo ya existe, para no reabrir la fuga|
+|Registro|Durante la transición conserva el 409 explícito por duplicado según la decisión aprobada en avances; revisar el ocultamiento antes del corte público|
 |Cabeceras|HSTS, CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`|
 |CSRF|Validación de Origin/Referer en POST/PUT/PATCH/DELETE, con login y registro exentos como hoy|
 |Cookies|HttpOnly, Secure, SameSite. `Lax` si front y API comparten dominio `luisda.org`; `None` solo si son sitios distintos|

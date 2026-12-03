@@ -10,7 +10,9 @@ from typing import Protocol
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 
+from app.modules.auth.errors import RegistrationFailure
 from app.shared.config import get_settings
 
 
@@ -30,6 +32,18 @@ class UserRepository(Protocol):
     def find_candidates(self, identifier: str) -> list[AuthUser]: ...
 
     def update_password(self, user_id: str, password_hash: str) -> None: ...
+
+    def registration_conflict(
+        self, user_id: str, email: str | None, phone: str | None
+    ) -> str | None: ...
+
+    def create_user(
+        self, user_id: str, name: str, email: str | None, phone: str | None, password_hash: str
+    ) -> AuthUser: ...
+
+    def has_registered_users(self) -> bool: ...
+
+    def legacy_password_count(self) -> int: ...
 
 
 class SqlAlchemyUserRepository:
@@ -75,6 +89,80 @@ class SqlAlchemyUserRepository:
             result = connection.execute(query, {"password_hash": password_hash, "user_id": user_id})
             if result.rowcount != 1:
                 raise LookupError("No se encontró el usuario para guardar la nueva contraseña.")
+
+    def registration_conflict(
+        self, user_id: str, email: str | None, phone: str | None
+    ) -> str | None:
+        with self._engine.connect() as connection:
+            if connection.execute(
+                text("SELECT 1 FROM usuario WHERE id_usuario=:user_id"), {"user_id": user_id}
+            ).first():
+                return "idUsuario"
+            if (
+                email
+                and connection.execute(
+                    text("SELECT 1 FROM usuario WHERE LOWER(correo)=:email"), {"email": email}
+                ).first()
+            ):
+                return "correo"
+            if (
+                phone
+                and connection.execute(
+                    text("SELECT 1 FROM usuario WHERE telefono=:phone"), {"phone": phone}
+                ).first()
+            ):
+                return "telefono"
+        return None
+
+    def create_user(
+        self, user_id: str, name: str, email: str | None, phone: str | None, password_hash: str
+    ) -> AuthUser:
+        today = date.today()
+        try:
+            with self._engine.begin() as connection:
+                connection.execute(
+                    text("""INSERT INTO usuario
+                        (id_usuario, nombre, correo, telefono, contrasena, fecha_creacion,
+                         activo, credential_version)
+                        VALUES (:id, :name, :email, :phone, :password_hash, :created, 1, 0)"""),
+                    {
+                        "id": user_id,
+                        "name": name,
+                        "email": email,
+                        "phone": phone,
+                        "password_hash": password_hash,
+                        "created": today,
+                    },
+                )
+        except IntegrityError as error:
+            field = self.registration_conflict(user_id, email, phone)
+            messages = {
+                "idUsuario": "Ya existe un usuario con esta identificación.",
+                "correo": "Ya existe una cuenta con este correo.",
+                "telefono": "Ya existe una cuenta con este teléfono.",
+            }
+            raise RegistrationFailure(
+                409,
+                messages.get(field or "", "Ya existe una cuenta con esta identificación o correo."),
+                field or "credenciales",
+            ) from error
+        return AuthUser(user_id, name, email, phone, password_hash, today)
+
+    def has_registered_users(self) -> bool:
+        with self._engine.connect() as connection:
+            return bool(
+                connection.execute(text("SELECT EXISTS(SELECT 1 FROM usuario)")).scalar_one()
+            )
+
+    def legacy_password_count(self) -> int:
+        with self._engine.connect() as connection:
+            return int(
+                connection.execute(
+                    text("""SELECT COUNT(*) FROM usuario
+                           WHERE contrasena IS NOT NULL
+                             AND contrasena NOT LIKE '$argon2%'""")
+                ).scalar_one()
+            )
 
     @staticmethod
     def _map_user(row: object) -> AuthUser:

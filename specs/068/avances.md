@@ -37,3 +37,12 @@ modelo:  DeepSeek v4.1 flash Free\nharnes : opencode\nnivel de pensamiento : low
 - Actualizados README y `.env.example`. Si Spring ya creó la tabla de familias, la secuencia Alembic es `stamp 068_001` y luego `upgrade head`.
 - Validación estática: Ruff, mypy, compileall y `git diff --check` pasan. No se ejecutaron tests; el bloque de tests de fase 4 sigue pendiente en `tasks.md`.
 - Pendiente operativo: aplicar `068_002` en MySQL y confirmar las redes de peer proxy del entorno antes del corte.
+
+## Fase 5 - registro y contrasenas - 2026-12-03
+
+- Implementado `POST /usuario` con el payload que envia el frontend (incluye `fechaCreacion`, que el servidor ignora y genera). Responde 201 con `UsuarioDTO` y guarda el password como Argon2id.
+- Conservado el 409 explicito por duplicado de identificacion, correo o telefono durante la transicion, conforme a la decision previa; la respuesta mantiene `RespuestaModalDTO` y su campo.
+- Anadido `GET /usuario/hay-registrados`, consumido por `UsuarioActivoContext` al iniciar.
+- El rehash PBKDF2/texto plano a Argon2id ya ocurre en login exitoso desde fase 2; ahora el conteo legacy incluye PBKDF2 y hashes legacy restantes y se emite como campo estructurado `legacy_passwords_remaining`.
+- Cuando el conteo llega a cero, `PasswordVerifier` desactiva PBKDF2 y texto plano. Cada proceso verifica el contador antes del login; el limpiador tambien emite la metrica periodicamente.
+- Validacion estatica: Ruff, mypy, compileall, catalogo de errores y diff check pasan. No se ejecutaron tests.

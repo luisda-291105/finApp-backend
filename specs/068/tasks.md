@@ -45,7 +45,7 @@
 ## Fase 4: Límite de intentos
 
 - [x] Tabla `login_lockouts` (Alembic)
-- [ ] Interfaz `RateLimitStore` e implementación MySQL
+- [x] Interfaz `RateLimitStore` e implementación MySQL
 - [x] Tres capas: identificador + IP, cuenta, IP
 - [x] Reposo escalonado (15 min, 30 min, 1 h, 24 h)
 - [x] 429 con `Retry-After` durante el reposo
@@ -54,10 +54,10 @@
 
 ## Fase 5: Registro y contraseñas
 
-- [ ] `POST /usuario` sin revelar si el correo existe
-- [ ] Rehash a Argon2id en login exitoso
-- [ ] Métrica de contraseñas legacy restantes
-- [ ] Quitar soporte legacy al llegar a 0
+- [x] `POST /usuario` con DTO compatible y 409 explícito durante la transición (decisión aprobada en avances)
+- [x] Rehash a Argon2id en login exitoso
+- [x] Metrica estructurada de contrasenas legacy restantes
+- [x] Desactivar soporte legacy automáticamente cuando el contador llegue a 0
 
 ## Fase 6: Seguridad
 

@@ -21,6 +21,19 @@ modelo:  DeepSeek v4.1 flash Free\nharnes : opencode\nnivel de pensamiento : low
 - Añadido `GET /usuario/activo` y dependencia pública `usuario_actual` desde `app.modules.auth.api`; las rutas protegidas validan access, estado del usuario, versión de credenciales y familia revocada. La familia reemplaza `revoked_tokens`: revocar la familia invalida todos sus access tokens.
 - Errores de sesión comparten `AUTH_SESSION_EXPIRED`; si vence el access se conserva el refresh para permitir la renovación, y si falla refresh se eliminan ambas cookies.
 - La app programa limpieza horaria de familias vencidas; el intervalo es configurable.
-- Actualizados `.env.example`, README y tareas. Si Spring ya ejecutó SQL 075, se usa `alembic stamp head`; si Alembic crea la tabla, se ejecuta `alembic upgrade head`.
+- Actualizados `.env.example`, README y tareas. Si Spring ya ejecutó SQL 075, se usa `alembic stamp 068_001` y luego `alembic upgrade head`; si Alembic crea la tabla, se ejecuta `alembic upgrade head`.
 - Validación: `ruff check app migrations`, `mypy app migrations`, `compileall` y `git diff --check` pasan. No se ejecutaron tests en esta fase.
 - Pendiente operativo: aplicar/registrar migración en MySQL y cotejar el flujo contra el build desplegado; no hay `DATABASE_URL` confirmada en esta sesión.
+
+## Fase 4 — límite de intentos — 2026-12-03
+
+- Añadida migración Alembic `068_002` para `login_lockouts`, con clave primaria `(scope, key_hash)` e índice por vencimiento.
+- Añadidos protocolo `RateLimitStore` y adaptador MySQL con incrementos transaccionales (`SELECT FOR UPDATE`), consultas de bloqueo, limpieza y borrado selectivo.
+- Login revisa los bloqueos antes de consultar usuarios y registra todos los fallos uniformes, incluidos identificadores inexistentes e inactivos.
+- Aplicadas las capas identificador+IP (5/15 min), identificador (20/15 min) e IP (30/15 min), con reposo de 15 min, 30 min, 1 h y 24 h. Las solicitudes durante el bloqueo no cuentan ni lo extienden. El login correcto limpia solo identificador+IP.
+- Los bloqueos responden `429 AUTH_RATE_LIMITED` con `Retry-After`; el detalle de la capa queda solo en logs.
+- Se aceptan IPs reenviadas solo cuando `request.client.host` coincide con `FINAPP_PROXIES_CONFIABLES`; `CF-Connecting-IP` y `X-Forwarded-For` se ignoran desde cualquier otro peer. El valor predeterminado es loopback para el túnel local.
+- El limpiador periódico incluye filas de lockout y conserva el historial de escalamiento durante 24 h.
+- Actualizados README y `.env.example`. Si Spring ya creó la tabla de familias, la secuencia Alembic es `stamp 068_001` y luego `upgrade head`.
+- Validación estática: Ruff, mypy, compileall y `git diff --check` pasan. No se ejecutaron tests; el bloque de tests de fase 4 sigue pendiente en `tasks.md`.
+- Pendiente operativo: aplicar `068_002` en MySQL y confirmar las redes de peer proxy del entorno antes del corte.

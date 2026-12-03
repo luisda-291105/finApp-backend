@@ -27,9 +27,11 @@ The image health check uses `/health`. The compose file starts only the API. Log
 
 `FINAPP_JWT_SECRET` must contain Base64 for at least 32 random bytes. Login issues `FINAPP_AUTH` access cookies and a path-limited `FINAPP_REFRESH` cookie. Refresh lifetime defaults to 1,800 seconds of inactivity, access lifetime to 900 seconds, and the family absolute limit to 28,800 seconds.
 
-Ensure `usuario.activo` and `usuario.credential_version` exist before serving auth. On a database initialized by Spring's `sql/075_refresh_familias.sql`, that script already creates the compatible `refresh_familia` table, so mark the matching Alembic revision with `alembic stamp head`. On a Python-managed schema where the table does not exist, run `alembic upgrade head`. The app periodically deletes families past absolute expiration; configure the interval with `FINAPP_SESION_LIMPIEZA_INTERVALO_SECONDS`.
+Ensure `usuario.activo` and `usuario.credential_version` exist before serving auth. On a database initialized by Spring's `sql/075_refresh_familias.sql`, first mark that existing table with `alembic stamp 068_001`, then run `alembic upgrade head` to create `login_lockouts`. On a Python-managed schema where `refresh_familia` does not exist, run `alembic upgrade head` directly. The app periodically deletes expired session families and lockout rows; configure the interval with `FINAPP_SESION_LIMPIEZA_INTERVALO_SECONDS`.
 
 Session endpoints are `POST /usuario/refresh`, `POST /usuario/logout`, and `GET /usuario/activo`. Logout revokes the entire refresh family, and protected routes can import `usuario_actual` from `app.modules.auth.api`.
+
+Login throttling uses Alembic table `login_lockouts`. Lockouts apply to identifier+IP (5), identifier (20), and IP (30) failures per 15-minute window. Responses during lockout are `429` with `Retry-After`; durations step through 15 minutes, 30 minutes, 1 hour, and 24 hours. Forwarded IP headers are honored only when the direct peer is in `FINAPP_PROXIES_CONFIABLES`; configure only actual trusted Cloudflare Tunnel/proxy peers.
 
 ## CI
 

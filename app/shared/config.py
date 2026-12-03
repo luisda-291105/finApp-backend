@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     request_id_header: str = Field(default="X-Request-ID", alias="REQUEST_ID_HEADER")
     api_port: int = Field(default=8000, alias="API_PORT", ge=1, le=65535)
     database_url: str | None = Field(default=None, alias="DATABASE_URL")
+    trusted_proxy_cidrs: str = Field(
+        default="127.0.0.1/32,::1/128", alias="FINAPP_PROXIES_CONFIABLES"
+    )
     jwt_secret: str | None = Field(default=None, alias="FINAPP_JWT_SECRET")
     jwt_access_seconds: int = Field(default=900, alias="FINAPP_SESION_ACCESS_SECONDS", gt=0)
     jwt_absolute_seconds: int = Field(default=28_800, alias="FINAPP_SESION_ABSOLUTE_SECONDS", gt=0)

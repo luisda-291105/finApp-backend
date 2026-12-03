@@ -88,9 +88,12 @@ class ErrorCode(StrEnum):
 
 
 class AuthFailure(Exception):
-    def __init__(self, reason: ErrorCode, fields: list[str] | None = None) -> None:
+    def __init__(
+        self, reason: ErrorCode, fields: list[str] | None = None, retry_after: int | None = None
+    ) -> None:
         self.reason = reason
         self.fields = fields or []
+        self.retry_after = retry_after
         super().__init__(reason.value)
 
 
@@ -188,7 +191,7 @@ def _request_id_header(request: Request) -> str:
 def register_exception_handlers(application: FastAPI) -> None:
     @application.exception_handler(AuthFailure)
     async def auth_failure_handler(request: Request, error: AuthFailure) -> JSONResponse:
-        return _error_response(
+        response = _error_response(
             error.reason,
             _request_id(request),
             error.fields,
@@ -196,6 +199,9 @@ def register_exception_handlers(application: FastAPI) -> None:
             settings=getattr(request.app.state, "auth_settings", None),
             clear_refresh_cookie=request.url.path == "/usuario/refresh",
         )
+        if error.retry_after is not None:
+            response.headers["Retry-After"] = str(error.retry_after)
+        return response
 
     @application.exception_handler(RequestValidationError)
     async def request_validation_handler(

@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request, Response
 
 from app.modules.auth.api import register_exception_handlers
 from app.modules.auth.api import router as auth_router
+from app.modules.auth.rate_limit import cleanup_expired_lockouts
 from app.modules.auth.sessions import cleanup_expired_sessions
 from app.shared.config import Settings, get_settings
 from app.shared.logging import configure_logging, request_id_context
@@ -29,8 +30,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await asyncio.sleep(config.jwt_cleanup_seconds)
                 try:
                     await asyncio.to_thread(cleanup_expired_sessions)
+                    await asyncio.to_thread(cleanup_expired_lockouts)
                 except Exception:
-                    logger.exception("refresh_family_cleanup_failed")
+                    logger.exception("auth_state_cleanup_failed")
 
         task = asyncio.create_task(cleanup_loop())
         try:

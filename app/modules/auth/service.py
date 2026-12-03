@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from app.modules.auth.errors import AuthFailure, ErrorCode
 from app.modules.auth.passwords import PasswordVerifier
+from app.modules.auth.rate_limit import LoginRateLimiter
 from app.modules.auth.repository import AuthUser, UserRepository
 from app.modules.auth.sessions import SessionRepository
 from app.modules.auth.tokens import AccessToken, SessionToken, TokenService
@@ -28,14 +29,18 @@ class AuthService:
         tokens: TokenService,
         settings: Settings,
         sessions: SessionRepository | None = None,
+        rate_limiter: LoginRateLimiter | None = None,
     ) -> None:
         self._users = users
         self._passwords = passwords
         self._tokens = tokens
         self.settings = settings
         self._sessions = sessions
+        self._rate_limiter = rate_limiter
 
-    def login(self, identifier: str, password: str) -> LoginResult:
+    def login(self, identifier: str, password: str, client_ip: str = "127.0.0.1") -> LoginResult:
+        if self._rate_limiter is not None:
+            self._rate_limiter.check(identifier, client_ip)
         candidates = self._users.find_candidates(identifier)
         valid: list[tuple[AuthUser, bool]] = []
         for candidate in candidates:
@@ -52,12 +57,15 @@ class AuthService:
 
         if not valid:
             reason = ErrorCode.USER_NOT_FOUND if not candidates else ErrorCode.INVALID_PASSWORD
+            self._record_failure(identifier, client_ip)
             self._reject(reason)
         if len(valid) > 1:
+            self._record_failure(identifier, client_ip)
             self._reject(ErrorCode.AMBIGUOUS_USER)
 
         user, should_rehash = valid[0]
         if not user.activo:
+            self._record_failure(identifier, client_ip)
             self._reject(ErrorCode.USER_INACTIVE)
         if should_rehash:
             replacement = self._passwords.hash_password(password)
@@ -81,7 +89,13 @@ class AuthService:
                 user.credential_version,
                 token.absolute_expiration_ms // 1000,
             )
+        if self._rate_limiter is not None:
+            self._rate_limiter.succeeded(identifier, client_ip)
         return LoginResult(user=user, token=token, refresh_token=refresh)
+
+    def _record_failure(self, identifier: str, client_ip: str) -> None:
+        if self._rate_limiter is not None:
+            self._rate_limiter.failed(identifier, client_ip)
 
     @staticmethod
     def _reject(reason: ErrorCode) -> None:

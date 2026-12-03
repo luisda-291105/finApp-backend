@@ -3,9 +3,15 @@
 from functools import lru_cache
 from typing import Literal
 
-from fastapi import APIRouter, Cookie, Depends, Response
+from fastapi import APIRouter, Cookie, Depends, Request, Response
 
 from app.modules.auth.passwords import PasswordVerifier
+from app.modules.auth.rate_limit import (
+    LoginRateLimiter,
+    RateLimitStore,
+    get_client_ip,
+    get_rate_limit_store,
+)
 from app.modules.auth.repository import UserRepository, get_user_repository
 from app.modules.auth.schemas import LoginRequest, ResponseModal, UserSummary
 from app.modules.auth.service import AuthService
@@ -26,8 +32,16 @@ def get_auth_service(
     passwords: PasswordVerifier = Depends(get_password_verifier),  # noqa: B008
     settings: Settings = Depends(get_settings),  # noqa: B008
     sessions: SessionRepository = Depends(get_session_repository),  # noqa: B008
+    rate_limit_store: RateLimitStore = Depends(get_rate_limit_store),  # noqa: B008
 ) -> AuthService:
-    return AuthService(users, passwords, TokenService(settings), settings, sessions)
+    return AuthService(
+        users,
+        passwords,
+        TokenService(settings),
+        settings,
+        sessions,
+        LoginRateLimiter(rate_limit_store, settings),
+    )
 
 
 def get_session_service(
@@ -41,9 +55,11 @@ def get_session_service(
 def login(
     credentials: LoginRequest,
     response: Response,
+    request: Request,
     auth: AuthService = Depends(get_auth_service),  # noqa: B008
 ) -> ResponseModal:
-    result = auth.login(credentials.identificador, credentials.contrasena)
+    client_ip = get_client_ip(request, auth.settings)
+    result = auth.login(credentials.identificador, credentials.contrasena, client_ip)
     same_site = _same_site(auth.settings.jwt_cookie_same_site)
     response.set_cookie(
         key="FINAPP_AUTH",

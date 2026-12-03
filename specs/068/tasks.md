@@ -44,12 +44,12 @@
 
 ## Fase 4: Límite de intentos
 
-- [ ] Tabla `login_lockouts` (Alembic)
+- [x] Tabla `login_lockouts` (Alembic)
 - [ ] Interfaz `RateLimitStore` e implementación MySQL
-- [ ] Tres capas: identificador + IP, cuenta, IP
-- [ ] Reposo escalonado (15 min, 30 min, 1 h, 24 h)
-- [ ] 429 con `Retry-After` durante el reposo
-- [ ] `CF-Connecting-IP` solo desde rangos de Cloudflare
+- [x] Tres capas: identificador + IP, cuenta, IP
+- [x] Reposo escalonado (15 min, 30 min, 1 h, 24 h)
+- [x] 429 con `Retry-After` durante el reposo
+- [x] `CF-Connecting-IP` solo si el peer inmediato es un proxy confiable configurado
 - [ ] Tests: inexistente bloqueado igual, reposo no se extiende, éxito limpia solo identificador + IP
 
 ## Fase 5: Registro y contraseñas

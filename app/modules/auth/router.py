@@ -46,7 +46,7 @@ def get_auth_service(
         TokenService(settings),
         settings,
         sessions,
-        LoginRateLimiter(rate_limit_store, settings),
+        LoginRateLimiter(rate_limit_store),
     )
 
 

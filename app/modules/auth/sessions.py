@@ -47,8 +47,6 @@ class SessionRepository(Protocol):
 
     def revoke_family(self, family_id: str) -> None: ...
 
-    def revoke_user_families(self, user_id: str) -> None: ...
-
     def get_user(self, user_id: str) -> AuthUser | None: ...
 
     def cleanup(self, now: int) -> int: ...
@@ -158,16 +156,6 @@ class SqlAlchemySessionRepository:
                     "WHERE family_id=:family AND revoked_at IS NULL"
                 ),
                 {"now": datetime.now(UTC), "family": family_id},
-            )
-
-    def revoke_user_families(self, user_id: str) -> None:
-        with self.engine.begin() as connection:
-            connection.execute(
-                text(
-                    "UPDATE refresh_familia SET revoked_at=:now "
-                    "WHERE id_usuario=:user AND revoked_at IS NULL"
-                ),
-                {"now": datetime.now(UTC), "user": user_id},
             )
 
     def get_user(self, user_id: str) -> AuthUser | None:

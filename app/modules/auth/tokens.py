@@ -19,7 +19,6 @@ from app.shared.config import Settings
 @dataclass(frozen=True)
 class AccessToken:
     value: str
-    family_id: str
     absolute_expiration_ms: int
     max_age_seconds: int
 
@@ -27,8 +26,6 @@ class AccessToken:
 @dataclass(frozen=True)
 class SessionToken:
     value: str
-    family_id: str
-    absolute_expiration_ms: int
     max_age_seconds: int
 
 
@@ -75,7 +72,6 @@ class TokenService:
         token = jwt.encode(payload, self._key, algorithm="HS256")
         return AccessToken(
             value=token,
-            family_id=family,
             absolute_expiration_ms=absolute_expiration * 1000,
             max_age_seconds=max(0, expiration - issued_at),
         )
@@ -101,22 +97,7 @@ class TokenService:
             "expiraEn": expiration * 1000,
         }
         value = jwt.encode(payload, self._key, algorithm="HS256")
-        return SessionToken(value, family_id, absolute_expiration * 1000, max(0, expiration - now))
-
-    def decode(self, value: str, expected_type: str) -> dict[str, object]:
-        try:
-            claims = jwt.decode(value, self._key, algorithms=["HS256"])
-        except jwt.ExpiredSignatureError as error:
-            raise AuthFailure(ErrorCode.INACTIVITY) from error
-        except jwt.PyJWTError as error:
-            raise AuthFailure(ErrorCode.REVOKED) from error
-        if (
-            claims.get("tipo") != expected_type
-            or not isinstance(claims.get("fam"), str)
-            or not isinstance(claims.get("sub"), str)
-        ):
-            raise AuthFailure(ErrorCode.REVOKED)
-        return claims
+        return SessionToken(value, max(0, expiration - now))
 
     def decode_allow_expired(self, value: str, expected_type: str) -> dict[str, object]:
         try:

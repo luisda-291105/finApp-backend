@@ -165,9 +165,8 @@ class MySQLRateLimitStore:
 
 
 class LoginRateLimiter:
-    def __init__(self, store: RateLimitStore, settings: Settings) -> None:
+    def __init__(self, store: RateLimitStore) -> None:
         self.store = store
-        self.settings = settings
 
     def check(self, identifier: str, client_ip: str) -> None:
         blocked = self.store.active_lock(self._keys(identifier, client_ip), int(time.time()))

@@ -5,6 +5,7 @@ import com.luisda.fin_app_back.DTO.CredencialSecretoDTO;
 import com.luisda.fin_app_back.DTO.CredencialSolicitudDTO;
 import com.luisda.fin_app_back.DTO.RespuestaModalDTO;
 import com.luisda.fin_app_back.Model.MCredencial;
+import com.luisda.fin_app_back.Services.SAsistenteChat;
 import com.luisda.fin_app_back.Services.SCredencial;
 import com.luisda.fin_app_back.Services.SUsuarioActivo;
 import com.luisda.fin_app_back.Services.SecretoNoRecuperableException;
@@ -31,10 +32,12 @@ import java.util.Optional;
 @RequestMapping("/credencial")
 public class CCredencial {
     private final SCredencial credenciales;
+    private final SAsistenteChat asistente;
     private final SUsuarioActivo usuarioActivo;
 
-    public CCredencial(SCredencial credenciales, SUsuarioActivo usuarioActivo) {
+    public CCredencial(SCredencial credenciales, SAsistenteChat asistente, SUsuarioActivo usuarioActivo) {
         this.credenciales = credenciales;
+        this.asistente = asistente;
         this.usuarioActivo = usuarioActivo;
     }
 
@@ -53,6 +56,21 @@ public class CCredencial {
         Optional<String> idUsuario = idUsuarioActivo(solicitud);
         if (idUsuario.isEmpty()) return noAutorizado();
         return ResponseEntity.ok(dtos(credenciales.buscar(idUsuario.get(), termino)));
+    }
+
+    @GetMapping("/buscar-ia")
+    @Operation(summary = "Buscar credenciales por sitio con IA",
+            description = "Interpreta una consulta por dominio o sitio y devuelve solo las credenciales propias coincidentes. "
+                    + "La IA solo recibe dominios; nunca usuarios de acceso ni contraseñas.")
+    public ResponseEntity<?> buscarConIA(@RequestParam(name = "consulta", required = false) String consulta,
+                                         HttpServletRequest solicitud) {
+        Optional<String> idUsuario = idUsuarioActivo(solicitud);
+        if (idUsuario.isEmpty()) return noAutorizado();
+        if (consulta == null || consulta.isBlank()) {
+            return ResponseEntity.badRequest()
+                    .body(RespuestaModalDTO.error("Escribe qué sitio o dominio quieres buscar.", "credencial"));
+        }
+        return ResponseEntity.ok(dtos(asistente.buscarCredencialesPorSitio(idUsuario.get(), consulta)));
     }
 
     @GetMapping("/{idCredencial}")

@@ -314,19 +314,43 @@ public class CGmail {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "No se encontró esa cuenta Gmail conectada."));
         }
         SGmailEntradas.EstadoCola cola = entradasPendientes.estado(cuenta.getIdFuente());
+        boolean cargaInicialPendiente = cuenta.getGmailSincronizadoEn() == null
+                || cuenta.isGmailCargaInicialPendiente();
+        boolean requiereAtencion = cola.errores() > 0;
+        boolean actualizando = cola.ocupada() || cargaInicialPendiente;
         Map<String, Object> estado = new java.util.LinkedHashMap<>();
         estado.put("cuenta_id", cuenta.getIdFuente());
         estado.put("correo", cuenta.getContenido());
-        estado.put("actualizando", cola.ocupada());
+        estado.put("actualizando", actualizando);
+        estado.put("estado_sincronizacion", requiereAtencion ? "REQUIERE_ATENCION"
+                : actualizando ? "SINCRONIZANDO" : "AL_DIA");
         estado.put("en_espera", cola.enEspera());
         estado.put("procesando", cola.procesando());
         estado.put("errores", cola.errores());
         estado.put("ultimo_error", cola.ultimoError() == null ? "" : cola.ultimoError());
+        estado.put("fecha_ultimo_error", cola.ultimoIntento() == null ? "" : cola.ultimoIntento().toString());
         estado.put("ultima_sincronizacion", cuenta.getGmailSincronizadoEn() == null
                 ? "" : cuenta.getGmailSincronizadoEn().toString());
         estado.put("watch_expira_en", cuenta.getGmailWatchExpiraEn() == null
                 ? "" : cuenta.getGmailWatchExpiraEn().toString());
         return ResponseEntity.ok(estado);
+    }
+
+    /** Reencola los errores terminales de una cuenta Gmail propia tras acción explícita del usuario. */
+    @PostMapping("/cuentas/{cuentaId}/reintentar-errores")
+    public ResponseEntity<?> reintentarErroresCuenta(
+            @org.springframework.web.bind.annotation.PathVariable String cuentaId,
+            HttpServletRequest request) {
+        var usuario = usuarioActivo.obtenerUsuario(request).orElse(null);
+        if (usuario == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("message", "No hay una sesión activa."));
+        MFuente cuenta = fuentes.findByIdFuenteAndUsuario_IdUsuario(cuentaId, usuario.getIdUsuario()).orElse(null);
+        if (cuenta == null || !"CORREO".equalsIgnoreCase(cuenta.getTipo()) || !cuenta.tieneConexionGmail()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("message", "No se encontró esa cuenta Gmail conectada."));
+        }
+        int reintentadas = entradasPendientes.reintentarErrores(cuenta.getIdFuente());
+        return ResponseEntity.accepted().body(Map.of("reintentadas", reintentadas));
     }
 
     @GetMapping("/cuentas/{cuentaId}/mensajes/{mensajeId}/contenido")
@@ -687,7 +711,8 @@ public class CGmail {
             try {
                 String token = tokenAccesoActual(cuenta);
                 registrarWatch(cuenta, token);
-                if (cuenta.getGmailSincronizadoEn() == null) sincronizarInicialMensajes(cuenta, token);
+                if (cuenta.getGmailSincronizadoEn() == null || cuenta.isGmailCargaInicialPendiente())
+                    sincronizarInicialMensajes(cuenta, token);
             } catch (HttpClientErrorException.Unauthorized rechazado) {
                 if (!recuperarConRenovacion(cuenta)) {
                     LOGGER.warn("La cuenta Gmail {} requiere reconexión: Google rechazó el acceso y no se pudo renovar el token.",
@@ -714,7 +739,7 @@ public class CGmail {
             try {
                 String token = tokenAccesoActual(cuenta);
                 if (cuenta.getGmailHistoryId() == null || cuenta.getGmailHistoryId().isBlank()
-                        || cuenta.getGmailSincronizadoEn() == null) {
+                        || cuenta.getGmailSincronizadoEn() == null || cuenta.isGmailCargaInicialPendiente()) {
                     if (pubsubConfigurado() && !watchActivo(cuenta)) registrarWatch(cuenta, token);
                     if (cuenta.getGmailHistoryId() == null || cuenta.getGmailHistoryId().isBlank())
                         cuenta.setGmailHistoryId(obtenerHistoryIdGmail(token));
@@ -749,6 +774,7 @@ public class CGmail {
 
     @Scheduled(fixedDelayString = "PT24H", initialDelayString = "PT1S")
     public void purgarCacheGmailExpirada() {
+        entradasPendientes.purgarProcesadas();
         fuentes.findAll().stream()
                 .filter(f -> "CORREO".equalsIgnoreCase(f.getTipo()))
                 .forEach(cuenta -> {
@@ -769,7 +795,12 @@ public class CGmail {
     public void procesarEntradasPendientes() {
         entradasPendientes.recuperarAtascadas();
         for (MGmailEntradaPendiente entrada : entradasPendientes.pendientes(50)) {
-            procesarEntradaPendiente(entrada);
+            try {
+                procesarEntradaPendiente(entrada);
+            } catch (RuntimeException error) {
+                // Un fallo reclamando o confirmando una entrada no debe detener las demás cuentas.
+                LOGGER.warn("No se pudo avanzar la entrada Gmail {}: {}", entrada.getId(), error.getClass().getSimpleName());
+            }
         }
     }
 
@@ -780,7 +811,7 @@ public class CGmail {
             entradasPendientes.marcarProcesado(entrada);
             return;
         }
-        entradasPendientes.reclamar(entrada);
+        if (!entradasPendientes.reclamar(entrada)) return;
         try {
             String mensajeId = entrada.getGoogleMessageId();
             if (mensajeId != null && !mensajeId.isBlank()) {
@@ -802,7 +833,8 @@ public class CGmail {
         } catch (Exception error) {
             entradasPendientes.marcarError(entrada, error.getMessage() == null
                     ? error.getClass().getSimpleName() : error.getMessage());
-            LOGGER.warn("No se pudo procesar la entrada Gmail pendiente {}: {}", entrada.getId(), error.getMessage());
+            LOGGER.warn("No se pudo procesar la entrada Gmail pendiente {}: {}",
+                    entrada.getId(), error.getClass().getSimpleName());
         }
     }
 
@@ -820,6 +852,11 @@ public class CGmail {
     }
 
     private void registrarWatch(MFuente cuenta, String token) {
+        registrarWatch(cuenta, token, false);
+    }
+
+    /** Renueva el watch sin adelantar el cursor; durante una recuperación sí inicia un cursor nuevo. */
+    private void registrarWatch(MFuente cuenta, String token, boolean reiniciarCursor) {
         if (temaPubSub.isBlank()) throw new IllegalStateException("Falta configurar el tópico de Pub/Sub.");
         JsonNode respuesta = respuestaJson(clienteHttp().post()
                 .uri("https://gmail.googleapis.com/gmail/v1/users/me/watch")
@@ -829,7 +866,13 @@ public class CGmail {
         String historyId = respuesta == null ? "" : respuesta.path("historyId").asText("");
         long expiration = respuesta == null ? 0 : respuesta.path("expiration").asLong(0);
         if (historyId.isBlank() || expiration <= 0) throw new IllegalStateException("Gmail devolvió un watch incompleto.");
-        cuenta.setGmailHistoryId(historyId);
+        String cursorAnterior = cuenta.getGmailHistoryId();
+        if (reiniciarCursor || cursorAnterior == null || cursorAnterior.isBlank()) {
+            cuenta.setGmailHistoryId(historyId);
+        } else if (!cursorAnterior.equals(historyId)) {
+            // El watch nuevo cubre mensajes ocurridos antes de su renovación desde el cursor anterior.
+            entradasPendientes.encolarNotificacion(cuenta, historyId);
+        }
         cuenta.setGmailWatchExpiraEn(Instant.ofEpochMilli(expiration));
         fuentes.save(cuenta);
     }
@@ -872,6 +915,7 @@ public class CGmail {
         }
         purgarMensajesAntiguos(cuenta);
         cuenta.setGmailSincronizadoEn(Instant.now());
+        cuenta.setGmailCargaInicialPendiente(false);
         fuentes.save(cuenta);
     }
 
@@ -916,7 +960,7 @@ public class CGmail {
     private void procesarNotificacionGmail(MFuente cuenta, String historyIdNotificado)
             throws IOException, GeneralSecurityException {
         if (cuenta.getGmailHistoryId() == null || cuenta.getGmailHistoryId().isBlank()
-                || cuenta.getGmailSincronizadoEn() == null) {
+                || cuenta.getGmailSincronizadoEn() == null || cuenta.isGmailCargaInicialPendiente()) {
             String tokenInicial = tokenAccesoActual(cuenta);
             if (pubsubConfigurado() && !watchActivo(cuenta)) registrarWatch(cuenta, tokenInicial);
             if ((cuenta.getGmailHistoryId() == null || cuenta.getGmailHistoryId().isBlank())
@@ -928,8 +972,10 @@ public class CGmail {
         String token = tokenAccesoActual(cuenta);
         String cursor = cuenta.getGmailHistoryId();
         String pageToken = "";
+        java.util.Set<String> tokensProcesados = new java.util.HashSet<>();
         List<String> mensajesActualizados = new ArrayList<>();
         List<String> mensajesEliminados = new ArrayList<>();
+        String historyIdConfirmado = historyIdNotificado;
         try {
             do {
                 var builder = UriComponentsBuilder.fromUriString("https://gmail.googleapis.com/gmail/v1/users/me/history")
@@ -937,6 +983,8 @@ public class CGmail {
                 if (!pageToken.isBlank()) builder.queryParam("pageToken", pageToken);
                 JsonNode pagina = respuestaJson(clienteHttp().get().uri(builder.build().encode().toUri())
                         .headers(h -> h.setBearerAuth(token)), JsonNode.class);
+                historyIdConfirmado = mayorHistoryId(historyIdConfirmado,
+                        pagina == null ? "" : pagina.path("historyId").asText(""));
                 JsonNode historial = pagina == null ? null : pagina.path("history");
                 if (historial != null && historial.isArray()) for (JsonNode registro : historial) {
                     recolectarIdsHistorial(registro.path("messagesAdded"), "message", mensajesActualizados);
@@ -945,10 +993,14 @@ public class CGmail {
                     recolectarIdsHistorial(registro.path("messagesDeleted"), "message", mensajesEliminados);
                 }
                 pageToken = pagina == null ? "" : pagina.path("nextPageToken").asText("");
+                if (!pageToken.isBlank() && !tokensProcesados.add(pageToken))
+                    throw new RestClientException("Gmail devolvió un token de historial repetido.");
             } while (!pageToken.isBlank());
         } catch (RestClientResponseException error) {
             if (error.getStatusCode().value() != 404) throw error;
-            registrarWatch(cuenta, token);
+            cuenta.setGmailCargaInicialPendiente(true);
+            fuentes.save(cuenta);
+            registrarWatch(cuenta, token, true);
             sincronizarInicialMensajes(cuenta, token);
             return;
         }
@@ -956,11 +1008,24 @@ public class CGmail {
         // Cada mensaje entrante queda en espera en la cola y el worker lo descarga y guarda uno por uno.
         for (String id : mensajesActualizados.stream().distinct()
                 .filter(id -> !mensajesEliminados.contains(id)).toList()) entradasPendientes.encolarMensaje(cuenta, id);
-        if (historyIdNotificado != null && !historyIdNotificado.isBlank())
-            cuenta.setGmailHistoryId(historyIdNotificado);
+        String cursorConfirmado = mayorHistoryId(cuenta.getGmailHistoryId(), historyIdConfirmado);
+        if (!cursorConfirmado.isBlank()) cuenta.setGmailHistoryId(cursorConfirmado);
         cuenta.setGmailSincronizadoEn(Instant.now());
         fuentes.save(cuenta);
         purgarMensajesAntiguos(cuenta);
+    }
+
+    private String mayorHistoryId(String actual, String candidato) {
+        String vigente = actual == null ? "" : actual.trim();
+        String nuevo = candidato == null ? "" : candidato.trim();
+        if (nuevo.isBlank()) return vigente;
+        if (vigente.isBlank()) return nuevo;
+        try {
+            return new java.math.BigInteger(nuevo).compareTo(new java.math.BigInteger(vigente)) > 0
+                    ? nuevo : vigente;
+        } catch (NumberFormatException ignorado) {
+            return vigente;
+        }
     }
 
     private void recolectarIdsHistorial(JsonNode eventos, String campo, List<String> ids) {

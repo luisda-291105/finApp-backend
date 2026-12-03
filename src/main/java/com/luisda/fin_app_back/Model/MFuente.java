@@ -70,6 +70,11 @@ public class MFuente {
     @Column(name = "gmail_sincronizado_en")
     private Instant gmailSincronizadoEn;
 
+    /** Fuerza la carga inicial por ventana de retención después de una pérdida de cursor. */
+    @JsonIgnore
+    @Column(name = "gmail_carga_inicial_pendiente", nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
+    private boolean gmailCargaInicialPendiente;
+
     /** Permiso (scope) realmente concedido por Google al conectar la cuenta Gmail (RF-24). */
     @JsonIgnore
     @Column(name = "gmail_scope_concedido", length = 1000)
@@ -83,6 +88,11 @@ public class MFuente {
     @JsonIgnore
     @OneToMany(mappedBy = "cuenta", cascade = CascadeType.REMOVE, orphanRemoval = true)
     private List<MSuscripcion> suscripciones = new ArrayList<>();
+
+    /** Cola durable de recolección, eliminada junto con la fuente para que no reactive trabajo huérfano. */
+    @JsonIgnore
+    @OneToMany(mappedBy = "cuenta", cascade = CascadeType.REMOVE, orphanRemoval = true)
+    private List<MGmailEntradaPendiente> entradasGmailPendientes = new ArrayList<>();
 
 
     public MFuente(String idFuente, String tipo, String contenido, boolean estado, LocalDate fechaCreacion) {
@@ -148,6 +158,14 @@ public class MFuente {
         return renovable || accesoVigente;
     }
 
+    @JsonIgnore
+    public boolean tieneConexionCalendar() {
+        boolean renovable = refreshTokenCifrado != null && !refreshTokenCifrado.isBlank();
+        boolean accesoVigente = accessTokenCifrado != null && !accessTokenCifrado.isBlank()
+                && expiraEn != null && expiraEn.isAfter(Instant.now());
+        return renovable || accesoVigente;
+    }
+
     public String getAccessTokenCifrado() { return accessTokenCifrado; }
     public void setAccessTokenCifrado(String accessTokenCifrado) { this.accessTokenCifrado = accessTokenCifrado; }
     public String getRefreshTokenCifrado() { return refreshTokenCifrado; }
@@ -160,6 +178,8 @@ public class MFuente {
     public void setGmailWatchExpiraEn(Instant gmailWatchExpiraEn) { this.gmailWatchExpiraEn = gmailWatchExpiraEn; }
     public Instant getGmailSincronizadoEn() { return gmailSincronizadoEn; }
     public void setGmailSincronizadoEn(Instant gmailSincronizadoEn) { this.gmailSincronizadoEn = gmailSincronizadoEn; }
+    public boolean isGmailCargaInicialPendiente() { return gmailCargaInicialPendiente; }
+    public void setGmailCargaInicialPendiente(boolean gmailCargaInicialPendiente) { this.gmailCargaInicialPendiente = gmailCargaInicialPendiente; }
     public String getGmailScopeConcedido() { return gmailScopeConcedido; }
     public void setGmailScopeConcedido(String gmailScopeConcedido) { this.gmailScopeConcedido = gmailScopeConcedido; }
 
@@ -175,5 +195,6 @@ public class MFuente {
         gmailHistoryId = null;
         gmailWatchExpiraEn = null;
         gmailSincronizadoEn = null;
+        gmailCargaInicialPendiente = false;
     }
 }

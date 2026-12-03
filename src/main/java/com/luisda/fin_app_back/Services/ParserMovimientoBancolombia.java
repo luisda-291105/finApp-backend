@@ -12,10 +12,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class ParserMovimientoBancolombia {
     private static final Pattern MONTO_ETIQUETADO = Pattern.compile(
-            "(?i)(?:valor(?:\\s+de\\s+la\\s+compra|\\s+de\\s+la\\s+transacci[oó]n)?|monto(?:\\s+total)?|total(?:\\s+pagado)?|por\\s+valor\\s+de|pagaste|compraste|recibiste|retiraste|compra(?:ste)?\\s+(?:fue\\s+)?por|pago\\s+por|abono\\s+(?:por|de)|abonaron\\s+(?:por|de)|abonamos\\s+(?:por|de)|transferencia\\s+por|transferiste|transacci[oó]n\\s+por|d[eé]bito\\s+por|consignaci[oó]n\\s+(?:por|de)|dep[oó]sito\\s+(?:por|de)|n[oó]mina\\s+(?:por|de))"
+            "(?i)(?:valor(?:\\s+de\\s+la\\s+compra|\\s+de\\s+la\\s+transacci[oó]n)?|monto(?:\\s+total)?|total(?:\\s+pagado)?|por\\s+valor\\s+de|pagaste|gastaste|gaste|compraste|comprad[oa]s?|recibiste|retiraste|compra(?:ste)?\\s+(?:fue\\s+)?por|pago\\s+por|abono\\s+(?:por|de)|abonaron\\s+(?:por|de)|abonamos\\s+(?:por|de)|transferencia\\s+por|transferiste|transacci[oó]n\\s+por|d[eé]bito\\s+por|consignaci[oó]n\\s+(?:por|de)|dep[oó]sito\\s+(?:por|de)|n[oó]mina\\s+(?:por|de))"
                     + "\\D{0,32}(?:cop\\s*)?\\$?\\s*([0-9][0-9.,]*)");
     private static final Pattern PATRON_GASTO = Pattern.compile(
-            "\\b(compra|compraste|pagaste|pago|debito|debitaron|retiro|retiraste|cargo|descont|transferencia enviada|enviaste|transferiste)\\b");
+            "\\b(compra|compraste|comprad[oa]s?|pagaste|gastaste|gaste|gasto|gastos|gastaron|gastado|gastada|gastados|gastadas|pag[oó]|debito|debitaron|retiro|retiraste|cargo|descont|transferencia enviada|enviaste|transferiste)\\b");
     private static final Pattern PATRON_INGRESO = Pattern.compile(
             "\\b(recibiste|recibimos|abono|abonaron|abonamos|consignacion|deposito|transferencia recibida|te pagaron|nomina|reembolso|devolucion|devolvieron)\\b");
     /** Sufijo de la cuenta o tarjeta de origen: "desde tu cuenta *5201", "de tu T.Déb **9389", "con tu tarjeta *1234". */

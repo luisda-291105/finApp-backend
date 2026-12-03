@@ -71,12 +71,38 @@ class CGmailEstadoCorreosTest {
         assertEquals("cuenta-1", cuerpo.get("cuenta_id"));
         assertEquals("usuario@gmail.com", cuerpo.get("correo"));
         assertEquals(true, cuerpo.get("actualizando"));
+        assertEquals("REQUIERE_ATENCION", cuerpo.get("estado_sincronizacion"));
         assertEquals(2L, cuerpo.get("en_espera"));
         assertEquals(1L, cuerpo.get("procesando"));
         assertEquals(3L, cuerpo.get("errores"));
         assertEquals("token expirado", cuerpo.get("ultimo_error"));
+        assertEquals("2026-11-17T19:55:00Z", cuerpo.get("fecha_ultimo_error"));
         assertEquals("2026-11-17T20:00:00Z", cuerpo.get("ultima_sincronizacion"));
         assertEquals("2026-11-18T20:00:00Z", cuerpo.get("watch_expira_en"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void reintentaErroresSoloDeLaCuentaPropia() throws Exception {
+        IFuentes fuentes = mock(IFuentes.class);
+        SGmailEntradas entradas = mock(SGmailEntradas.class);
+        SUsuarioActivo usuarioActivo = mock(SUsuarioActivo.class);
+        CGmail gmail = construido(fuentes, entradas, usuarioActivo);
+        MFuente cuenta = cuentaConectada();
+        MUsuario usuario = new MUsuario();
+        usuario.setIdUsuario("usuario-1");
+        when(usuarioActivo.obtenerUsuario(any(HttpServletRequest.class))).thenReturn(Optional.of(usuario));
+        when(fuentes.findByIdFuenteAndUsuario_IdUsuario("cuenta-1", "usuario-1")).thenReturn(Optional.of(cuenta));
+        when(entradas.reintentarErrores("cuenta-1")).thenReturn(2);
+        Method metodo = CGmail.class.getDeclaredMethod("reintentarErroresCuenta", String.class, HttpServletRequest.class);
+        metodo.setAccessible(true);
+
+        ResponseEntity<Map<String, Object>> respuesta =
+                (ResponseEntity<Map<String, Object>>) metodo.invoke(gmail, "cuenta-1", mock(HttpServletRequest.class));
+
+        assertEquals(202, respuesta.getStatusCode().value());
+        assertEquals(2, respuesta.getBody().get("reintentadas"));
+        org.mockito.Mockito.verify(entradas).reintentarErrores("cuenta-1");
     }
 
     @Test

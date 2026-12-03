@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -18,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -152,6 +154,87 @@ class SCredencialTest {
     void exigeAlMenosUnIdentificadorEntreNombreDominioEIp() {
         assertThrows(IllegalArgumentException.class, () -> servicio.crear(USUARIO,
                 new CredencialSolicitudDTO(null, null, " ", "", "", null, null)));
+    }
+
+    private MCredencial candidata(String nombre, String dominio, String ip, String usuario,
+                                  String contrasena, String imagen) throws Exception {
+        MCredencial credencial = new MCredencial();
+        credencial.setIdCredencial("existente-1");
+        credencial.setNombre(nombre);
+        credencial.setDominio(dominio);
+        credencial.setIp(ip);
+        credencial.setUsuarioAcceso(usuario);
+        credencial.setImagen(imagen);
+        credencial.setSecretoCifrado(cifrado.cifrar(contrasena));
+        when(credenciales.findByUsuario_IdUsuarioOrderByRecursoAsc(USUARIO))
+                .thenReturn(List.of(credencial));
+        return credencial;
+    }
+
+    private CredencialSolicitudDTO solicitudCompleta(String usuario, String ip, String contrasena) {
+        return new CredencialSolicitudDTO("https://cdn.example.com/logo.png", null,
+                "Servidor principal", "servidor.example.com", ip, usuario, contrasena);
+    }
+
+    @Test
+    void crearBloqueaUnDuplicadoExacto() throws Exception {
+        candidata("Servidor principal", "servidor.example.com", "10.0.0.5", "admin",
+                "clave-super-secreta", "https://cdn.example.com/logo.png");
+
+        CredencialDuplicadaException error = assertThrows(CredencialDuplicadaException.class,
+                () -> servicio.crear(USUARIO, solicitudCompleta("admin", "10.0.0.5", "clave-super-secreta")));
+
+        assertEquals("DUPLICADO_EXACTO", error.getCodigo());
+        assertEquals(1, error.getDuplicados().size());
+        verify(credenciales, never()).save(any(MCredencial.class));
+    }
+
+    @Test
+    void crearAvisaCuandoSoloDifiereUnParametro() throws Exception {
+        candidata("Servidor principal", "servidor.example.com", "10.0.0.5", "admin",
+                "clave-super-secreta", "https://cdn.example.com/logo.png");
+
+        CredencialDuplicadaException error = assertThrows(CredencialDuplicadaException.class,
+                () -> servicio.crear(USUARIO, solicitudCompleta("root", "10.0.0.5", "clave-super-secreta")));
+
+        assertEquals("CASI_DUPLICADO", error.getCodigo());
+        assertEquals(List.of("usuario"), error.getDiferencias());
+        verify(credenciales, never()).save(any(MCredencial.class));
+    }
+
+    @Test
+    void crearGuardaSiSeConfirmaUnCasiDuplicado() throws Exception {
+        candidata("Servidor principal", "servidor.example.com", "10.0.0.5", "admin",
+                "clave-super-secreta", "https://cdn.example.com/logo.png");
+
+        MCredencial creada = servicio.crear(USUARIO,
+                solicitudCompleta("root", "10.0.0.5", "clave-super-secreta"), true);
+
+        assertEquals("root", creada.getUsuarioAcceso());
+        verify(credenciales).save(any(MCredencial.class));
+    }
+
+    @Test
+    void crearGuardaComoNuevaConDosOMasDiferencias() throws Exception {
+        candidata("Servidor principal", "servidor.example.com", "10.0.0.5", "admin",
+                "clave-super-secreta", "https://cdn.example.com/logo.png");
+
+        MCredencial creada = servicio.crear(USUARIO,
+                solicitudCompleta("root", "10.0.0.6", "clave-super-secreta"));
+
+        assertEquals("10.0.0.6", creada.getIp());
+        verify(credenciales).save(any(MCredencial.class));
+    }
+
+    @Test
+    void laComparacionIgnoraMayusculasYElProtocoloDelDominio() throws Exception {
+        candidata("Servidor principal", "https://WWW.Servidor.Example.com/login", "10.0.0.5", "Admin",
+                "clave-super-secreta", "https://cdn.example.com/logo.png");
+
+        CredencialDuplicadaException error = assertThrows(CredencialDuplicadaException.class,
+                () -> servicio.crear(USUARIO, solicitudCompleta("admin", "10.0.0.5", "clave-super-secreta")));
+
+        assertEquals("DUPLICADO_EXACTO", error.getCodigo());
     }
 
     @Test

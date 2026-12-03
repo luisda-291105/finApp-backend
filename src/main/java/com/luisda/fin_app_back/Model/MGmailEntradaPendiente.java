@@ -22,14 +22,20 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "gmail_entrada_pendiente",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"id_fuente", "google_message_id"}),
-        indexes = @Index(name = "idx_gmail_entrada_estado", columnList = "estado, fecha_creacion"))
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_gmail_entrada_mensaje", columnNames = {"id_fuente", "google_message_id"})
+        },
+        indexes = {
+                @Index(name = "idx_gmail_entrada_estado", columnList = "estado, proxima_ejecucion_en, fecha_creacion"),
+                @Index(name = "idx_gmail_entrada_cuenta_estado", columnList = "id_fuente, estado")
+        })
 public class MGmailEntradaPendiente {
 
     /** Estados de una entrada en la cola. */
     public static final String ESTADO_EN_ESPERA = "EN_ESPERA";
     public static final String ESTADO_PROCESANDO = "PROCESANDO";
     public static final String ESTADO_ERROR = "ERROR";
+    public static final String ESTADO_PROCESADO = "PROCESADO";
 
     @Id
     @Column(length = 36, nullable = false)
@@ -62,6 +68,9 @@ public class MGmailEntradaPendiente {
     @Column(name = "fecha_ultimo_intento")
     private Instant fechaUltimoIntento;
 
+    @Column(name = "proxima_ejecucion_en")
+    private Instant proximaEjecucionEn;
+
     public MGmailEntradaPendiente() { }
 
     public String getId() { return id; }
@@ -90,4 +99,6 @@ public class MGmailEntradaPendiente {
 
     public Instant getFechaUltimoIntento() { return fechaUltimoIntento; }
     public void setFechaUltimoIntento(Instant fechaUltimoIntento) { this.fechaUltimoIntento = fechaUltimoIntento; }
+    public Instant getProximaEjecucionEn() { return proximaEjecucionEn; }
+    public void setProximaEjecucionEn(Instant proximaEjecucionEn) { this.proximaEjecucionEn = proximaEjecucionEn; }
 }

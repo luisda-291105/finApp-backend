@@ -12,6 +12,7 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
@@ -80,6 +81,10 @@ public class SCredencial {
     }
 
     public MCredencial crear(String idUsuario, CredencialSolicitudDTO solicitud) {
+        return crear(idUsuario, solicitud, false);
+    }
+
+    public MCredencial crear(String idUsuario, CredencialSolicitudDTO solicitud, boolean confirmarDuplicado) {
         validarSolicitud(solicitud, true);
         MUsuario usuario = usuarios.findById(idUsuario)
                 .orElseThrow(() -> new IllegalStateException("La sesión no corresponde a un usuario activo."));
@@ -92,6 +97,12 @@ public class SCredencial {
         }
         validarIdentificadores(nombre, dominio, ip);
 
+        String usuarioAcceso = normalizarOpcional(solicitud.usuario());
+        String imagen = validarImagen(solicitud.imagen());
+        String contrasena = contrasenaDeAlta(solicitud.contrasena());
+        validarDuplicados(idUsuario, null, new DatosComparables(
+                nombre, dominio, ip, usuarioAcceso, contrasena, imagen), confirmarDuplicado);
+
         MCredencial credencial = new MCredencial();
         credencial.setIdCredencial(UUID.randomUUID().toString());
         credencial.setUsuario(usuario);
@@ -99,9 +110,9 @@ public class SCredencial {
         credencial.setDominio(dominio);
         credencial.setIp(ip);
         credencial.setRecurso(recursoDerivado(nombre, dominio, ip));
-        credencial.setUsuarioAcceso(normalizarOpcional(solicitud.usuario()));
-        credencial.setImagen(validarImagen(solicitud.imagen()));
-        credencial.setSecretoCifrado(cifrar(contrasenaDeAlta(solicitud.contrasena())));
+        credencial.setUsuarioAcceso(usuarioAcceso);
+        credencial.setImagen(imagen);
+        credencial.setSecretoCifrado(cifrar(contrasena));
         LocalDateTime ahora = LocalDateTime.now();
         credencial.setFechaCreacion(ahora);
         credencial.setFechaActualizacion(ahora);
@@ -109,6 +120,11 @@ public class SCredencial {
     }
 
     public MCredencial actualizar(String idCredencial, String idUsuario, CredencialSolicitudDTO solicitud) {
+        return actualizar(idCredencial, idUsuario, solicitud, false);
+    }
+
+    public MCredencial actualizar(String idCredencial, String idUsuario, CredencialSolicitudDTO solicitud,
+                                  boolean confirmarDuplicado) {
         validarSolicitud(solicitud, false);
         MCredencial existente = buscarPropia(idCredencial, idUsuario)
                 .orElseThrow(() -> new IllegalStateException("No se encontró la credencial."));
@@ -129,18 +145,26 @@ public class SCredencial {
         if (solicitud.ip() != null) ip = solicitud.ip().trim();
         validarIdentificadores(nombre, dominio, ip);
 
+        if (solicitud.contrasena() != null && solicitud.contrasena().isEmpty()) {
+            throw new IllegalArgumentException("La contraseña no puede quedar vacía en una edición.");
+        }
+        String usuarioAcceso = solicitud.usuario() != null
+                ? normalizarOpcional(solicitud.usuario())
+                : existente.getUsuarioAcceso();
+        String imagen = solicitud.imagen() != null ? validarImagen(solicitud.imagen()) : existente.getImagen();
+        String contrasena = solicitud.contrasena() != null
+                ? solicitud.contrasena()
+                : descifrarParaComparar(existente.getSecretoCifrado());
+        validarDuplicados(idUsuario, idCredencial, new DatosComparables(
+                nombre, dominio, ip, usuarioAcceso, contrasena, imagen), confirmarDuplicado);
+
         existente.setNombre(nombre);
         existente.setDominio(dominio);
         existente.setIp(ip);
         existente.setRecurso(recursoDerivado(nombre, dominio, ip));
-        if (solicitud.usuario() != null) existente.setUsuarioAcceso(normalizarOpcional(solicitud.usuario()));
-        if (solicitud.imagen() != null) existente.setImagen(validarImagen(solicitud.imagen()));
-        if (solicitud.contrasena() != null) {
-            if (solicitud.contrasena().isEmpty()) {
-                throw new IllegalArgumentException("La contraseña no puede quedar vacía en una edición.");
-            }
-            existente.setSecretoCifrado(cifrar(solicitud.contrasena()));
-        }
+        existente.setUsuarioAcceso(usuarioAcceso);
+        existente.setImagen(imagen);
+        if (solicitud.contrasena() != null) existente.setSecretoCifrado(cifrar(contrasena));
         existente.setFechaActualizacion(LocalDateTime.now());
         return credenciales.save(existente);
     }
@@ -283,6 +307,122 @@ public class SCredencial {
         }
         if (ip.length() > 45) {
             throw new IllegalArgumentException("La dirección IP no puede superar 45 caracteres.");
+        }
+    }
+
+    /** Valores normalizados para comparar dos credenciales y detectar duplicados. */
+    private record DatosComparables(String nombre, String dominio, String ip, String usuario,
+                                    String contrasena, String imagen) {
+    }
+
+    /**
+     * Regla de duplicados: 0 diferencias bloquea, 1 diferencia pide confirmación y 2 o más guarda.
+     * Solo compara credenciales del mismo usuario y excluye la que se está editando.
+     */
+    private void validarDuplicados(String idUsuario, String idExcluir, DatosComparables nueva, boolean confirmar) {
+        List<MCredencial> propias = credenciales.findByUsuario_IdUsuarioOrderByRecursoAsc(idUsuario);
+        List<MCredencial> exactas = new ArrayList<>();
+        List<MCredencial> similares = new ArrayList<>();
+        List<String> diferenciasSimilares = new ArrayList<>();
+        for (MCredencial candidata : propias) {
+            if (idExcluir != null && idExcluir.equals(candidata.getIdCredencial())) continue;
+            List<String> diferencias = diferencias(nueva, datosDe(candidata));
+            if (diferencias.isEmpty()) {
+                exactas.add(candidata);
+            } else if (diferencias.size() == 1) {
+                similares.add(candidata);
+                if (!diferenciasSimilares.contains(diferencias.get(0))) {
+                    diferenciasSimilares.add(diferencias.get(0));
+                }
+            }
+        }
+        if (!exactas.isEmpty()) {
+            throw new CredencialDuplicadaException("DUPLICADO_EXACTO",
+                    "Ya existe una credencial con los mismos datos. No se guardó para evitar duplicados.",
+                    List.of(), exactas);
+        }
+        if (!similares.isEmpty() && !confirmar) {
+            throw new CredencialDuplicadaException("CASI_DUPLICADO",
+                    "Ya existe una credencial con los mismos datos excepto: "
+                            + String.join(", ", diferenciasSimilares)
+                            + ". Confirma si deseas guardarla igualmente.",
+                    diferenciasSimilares, similares);
+        }
+    }
+
+    private DatosComparables datosDe(MCredencial credencial) {
+        return new DatosComparables(
+                credencial.getNombre(),
+                credencial.getDominio(),
+                credencial.getIp(),
+                credencial.getUsuarioAcceso(),
+                descifrarParaComparar(credencial.getSecretoCifrado()),
+                credencial.getImagen());
+    }
+
+    private List<String> diferencias(DatosComparables nueva, DatosComparables existente) {
+        List<String> diferencias = new ArrayList<>();
+        if (!normalizarComparacion(nueva.nombre()).equals(normalizarComparacion(existente.nombre()))) {
+            diferencias.add("nombre");
+        }
+        if (!normalizarDominioComparacion(nueva.dominio())
+                .equals(normalizarDominioComparacion(existente.dominio()))) {
+            diferencias.add("dominio");
+        }
+        if (!normalizarComparacion(nueva.ip()).equals(normalizarComparacion(existente.ip()))) {
+            diferencias.add("IP");
+        }
+        if (!normalizarComparacion(nueva.usuario()).equals(normalizarComparacion(existente.usuario()))) {
+            diferencias.add("usuario");
+        }
+        if (!mismaContrasena(nueva.contrasena(), existente.contrasena())) {
+            diferencias.add("contraseña");
+        }
+        if (!normalizarImagen(nueva.imagen()).equals(normalizarImagen(existente.imagen()))) {
+            diferencias.add("imagen");
+        }
+        return diferencias;
+    }
+
+    private static boolean mismaContrasena(String nueva, String existente) {
+        return nueva != null && existente != null && nueva.equals(existente);
+    }
+
+    private static String normalizarComparacion(String valor) {
+        return valor == null ? "" : valor.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+    }
+
+    private static String normalizarImagen(String valor) {
+        // La URL y el Base64 distinguen mayúsculas: solo se ignora el espacio exterior.
+        return valor == null ? "" : valor.trim();
+    }
+
+    private static String normalizarDominioComparacion(String valor) {
+        String limpio = normalizarComparacion(valor);
+        if (limpio.isEmpty()) return "";
+        String conEsquema = limpio.startsWith("//")
+                ? "https:" + limpio
+                : limpio.matches("^[a-z][a-z0-9+.-]*://.*") ? limpio : "https://" + limpio;
+        String host;
+        try {
+            host = new URI(conEsquema).getHost();
+        } catch (URISyntaxException error) {
+            host = null;
+        }
+        if (host == null || host.isBlank()) host = limpio;
+        host = host.toLowerCase(Locale.ROOT);
+        while (host.startsWith("www.")) host = host.substring(4);
+        if (host.endsWith(".")) host = host.substring(0, host.length() - 1);
+        return host;
+    }
+
+    private String descifrarParaComparar(String material) {
+        if (material == null || material.isBlank()) return "";
+        try {
+            return cifrado.descifrar(material);
+        } catch (GeneralSecurityException | IllegalArgumentException error) {
+            // Si no se puede descifrar no se puede afirmar que sea la misma contraseña.
+            return null;
         }
     }
 

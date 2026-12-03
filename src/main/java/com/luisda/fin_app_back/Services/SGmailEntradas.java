@@ -3,11 +3,12 @@ package com.luisda.fin_app_back.Services;
 import com.luisda.fin_app_back.Model.MFuente;
 import com.luisda.fin_app_back.Model.MGmailEntradaPendiente;
 import com.luisda.fin_app_back.Repository.IGmailEntradaPendiente;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,10 +28,9 @@ public class SGmailEntradas {
     static final int MAX_INTENTOS = 5;
     /** Backoff base entre reintentos: 30 s, 60 s, 120 s, 240 s, 480 s. */
     private static final long BACKOFF_BASE_MS = 30000L;
-    /** Límite del mensaje de error guardado por entrada. */
-    private static final int LARGO_ERROR_MAXIMO = 2000;
     /** Antigüedad máxima de una entrada en PROCESANDO antes de devolverla a la cola. */
     private static final long PROCESANDO_ATASCADA_MS = 10 * 60 * 1000L;
+    private static final int RETENCION_MARCADORES_DIAS = 30;
 
     private final IGmailEntradaPendiente entradas;
 
@@ -42,22 +42,31 @@ public class SGmailEntradas {
      * Pone un correo entrante en espera, uno por mensaje. Si ya está en la cola de la
      * cuenta se ignora (dedup); el guardado posterior del mensaje es idempotente.
      */
-    @Transactional
     public void encolarMensaje(MFuente cuenta, String googleMessageId) {
         if (cuenta == null || googleMessageId == null || googleMessageId.isBlank()) return;
-        if (this.entradas.existsByCuenta_IdFuenteAndGoogleMessageId(cuenta.getIdFuente(), googleMessageId)) return;
+        String idMensaje = googleMessageId.trim();
+        if (this.entradas.existsByCuenta_IdFuenteAndGoogleMessageId(cuenta.getIdFuente(), idMensaje)) return;
         MGmailEntradaPendiente entrada = nueva(cuenta);
-        entrada.setGoogleMessageId(googleMessageId.trim());
-        this.entradas.save(entrada);
+        entrada.setGoogleMessageId(idMensaje);
+        try {
+            this.entradas.saveAndFlush(entrada);
+        } catch (DataIntegrityViolationException duplicada) {
+            // Otra entrega pudo encolar el mismo mensaje entre exists y save.
+        }
     }
 
     /** Pone en espera una notificación de llegada (Pub/Sub) aún sin expandir a mensajes. */
-    @Transactional
     public void encolarNotificacion(MFuente cuenta, String historyId) {
-        if (cuenta == null) return;
+        if (cuenta == null || historyId == null || historyId.isBlank()) return;
+        String idHistorial = historyId.trim();
+        if (this.entradas.existsByCuenta_IdFuenteAndHistoryId(cuenta.getIdFuente(), idHistorial)) return;
         MGmailEntradaPendiente entrada = nueva(cuenta);
-        entrada.setHistoryId(historyId == null || historyId.isBlank() ? null : historyId.trim());
-        this.entradas.save(entrada);
+        entrada.setHistoryId(idHistorial);
+        try {
+            this.entradas.saveAndFlush(entrada);
+        } catch (DataIntegrityViolationException duplicada) {
+            // Una reentrega concurrente puede crear trabajo repetido; los efectos de historial son idempotentes.
+        }
     }
 
     /**
@@ -66,22 +75,22 @@ public class SGmailEntradas {
      */
     @Transactional(readOnly = true)
     public List<MGmailEntradaPendiente> pendientes(int limite) {
-        List<MGmailEntradaPendiente> listas = new ArrayList<>();
-        for (MGmailEntradaPendiente entrada : this.entradas
-                .findTop200ByEstadoOrderByFechaCreacionAsc(MGmailEntradaPendiente.ESTADO_EN_ESPERA)) {
-            if (!backoffVencido(entrada)) continue;
-            listas.add(entrada);
-            if (listas.size() >= limite) break;
-        }
-        return listas;
+        if (limite <= 0) return List.of();
+        return this.entradas.buscarDisponibles(MGmailEntradaPendiente.ESTADO_EN_ESPERA,
+                Instant.now(), PageRequest.of(0, limite));
     }
 
     /** Marca la entrada como en procesamiento y anota el inicio del intento. */
     @Transactional
-    public void reclamar(MGmailEntradaPendiente entrada) {
+    public boolean reclamar(MGmailEntradaPendiente entrada) {
+        Instant ahora = Instant.now();
+        int actualizadas = this.entradas.reclamarAtomico(entrada.getId(),
+                MGmailEntradaPendiente.ESTADO_EN_ESPERA,
+                MGmailEntradaPendiente.ESTADO_PROCESANDO, ahora);
+        if (actualizadas == 0) return false;
         entrada.setEstado(MGmailEntradaPendiente.ESTADO_PROCESANDO);
-        entrada.setFechaUltimoIntento(Instant.now());
-        this.entradas.save(entrada);
+        entrada.setFechaUltimoIntento(ahora);
+        return true;
     }
 
     /**
@@ -91,18 +100,21 @@ public class SGmailEntradas {
     @Transactional
     public void recuperarAtascadas() {
         Instant limite = Instant.now().minusMillis(PROCESANDO_ATASCADA_MS);
-        for (MGmailEntradaPendiente entrada : this.entradas
-                .findTop200ByEstadoOrderByFechaCreacionAsc(MGmailEntradaPendiente.ESTADO_PROCESANDO)) {
-            if (entrada.getFechaUltimoIntento() != null && entrada.getFechaUltimoIntento().isAfter(limite)) continue;
-            entrada.setEstado(MGmailEntradaPendiente.ESTADO_EN_ESPERA);
-            this.entradas.save(entrada);
-        }
+        this.entradas.recuperarAtascadas(MGmailEntradaPendiente.ESTADO_PROCESANDO,
+                MGmailEntradaPendiente.ESTADO_EN_ESPERA, Instant.now(), limite);
     }
 
-    /** Elimina la entrada al quedar procesada. */
+    /** Elimina mensajes procesados y conserva temporalmente el marcador Pub/Sub para deduplicar reentregas. */
     @Transactional
     public void marcarProcesado(MGmailEntradaPendiente entrada) {
-        this.entradas.delete(entrada);
+        if (entrada.getHistoryId() == null || entrada.getHistoryId().isBlank()) {
+            this.entradas.delete(entrada);
+            return;
+        }
+        entrada.setEstado(MGmailEntradaPendiente.ESTADO_PROCESADO);
+        entrada.setUltimoError(null);
+        entrada.setProximaEjecucionEn(null);
+        this.entradas.save(entrada);
     }
 
     /**
@@ -112,11 +124,28 @@ public class SGmailEntradas {
     @Transactional
     public void marcarError(MGmailEntradaPendiente entrada, String mensajeError) {
         entrada.setIntentos(entrada.getIntentos() + 1);
-        entrada.setEstado(entrada.getIntentos() >= MAX_INTENTOS
-                ? MGmailEntradaPendiente.ESTADO_ERROR : MGmailEntradaPendiente.ESTADO_EN_ESPERA);
+        boolean terminal = entrada.getIntentos() >= MAX_INTENTOS;
+        entrada.setEstado(terminal ? MGmailEntradaPendiente.ESTADO_ERROR : MGmailEntradaPendiente.ESTADO_EN_ESPERA);
         entrada.setUltimoError(acortar(mensajeError));
-        entrada.setFechaUltimoIntento(Instant.now());
+        Instant ahora = Instant.now();
+        entrada.setFechaUltimoIntento(ahora);
+        entrada.setProximaEjecucionEn(terminal ? null : ahora.plusMillis(pausaReintento(entrada.getIntentos())));
         this.entradas.save(entrada);
+    }
+
+    /** Reencola los errores terminales de una única cuenta tras una acción del propietario. */
+    @Transactional
+    public int reintentarErrores(String idFuente) {
+        return this.entradas.reintentarErroresCuenta(idFuente, MGmailEntradaPendiente.ESTADO_ERROR,
+                MGmailEntradaPendiente.ESTADO_EN_ESPERA, Instant.now());
+    }
+
+    /** Elimina marcadores procesados una vez vencida su ventana de deduplicación. */
+    @Transactional
+    public long purgarProcesadas() {
+        return this.entradas.deleteByEstadoAndFechaCreacionBefore(
+                MGmailEntradaPendiente.ESTADO_PROCESADO,
+                Instant.now().minus(java.time.Duration.ofDays(RETENCION_MARCADORES_DIAS)));
     }
 
     /** Quita de la cola todo lo pendiente de una cuenta (al desconectar o borrar la cuenta). */
@@ -165,17 +194,26 @@ public class SGmailEntradas {
         entrada.setEstado(MGmailEntradaPendiente.ESTADO_EN_ESPERA);
         entrada.setIntentos(0);
         entrada.setFechaCreacion(Instant.now());
+        entrada.setProximaEjecucionEn(entrada.getFechaCreacion());
         return entrada;
     }
 
-    private boolean backoffVencido(MGmailEntradaPendiente entrada) {
-        if (entrada.getIntentos() <= 0 || entrada.getFechaUltimoIntento() == null) return true;
-        long pausa = BACKOFF_BASE_MS * (1L << Math.min(entrada.getIntentos() - 1, 5));
-        return entrada.getFechaUltimoIntento().plusMillis(pausa).isBefore(Instant.now());
+    private long pausaReintento(int intento) {
+        return BACKOFF_BASE_MS * (1L << Math.min(Math.max(intento - 1, 0), 4));
     }
 
     private String acortar(String mensaje) {
-        String limpio = mensaje == null || mensaje.isBlank() ? "Error desconocido." : mensaje;
-        return limpio.length() > LARGO_ERROR_MAXIMO ? limpio.substring(0, LARGO_ERROR_MAXIMO) : limpio;
+        String detalle = mensaje == null ? "" : mensaje.toLowerCase(java.util.Locale.ROOT);
+        if (detalle.contains("quota") || detalle.contains("rate limit") || detalle.contains("429"))
+            return "Google limitó temporalmente la sincronización. Se puede reintentar.";
+        if (detalle.contains("timeout") || detalle.contains("timed out") || detalle.contains("connect"))
+            return "No hubo conexión con Google durante la sincronización. Se puede reintentar.";
+        if (detalle.contains("401") || detalle.contains("403") || detalle.contains("token")
+                || detalle.contains("authorization") || detalle.contains("autorización"))
+            return "Google requiere revisar la autorización de esta cuenta.";
+        if (detalle.contains("500") || detalle.contains("502") || detalle.contains("503")
+                || detalle.contains("504") || detalle.contains("unavailable"))
+            return "Google no pudo completar la sincronización temporalmente.";
+        return "No se pudo procesar un correo de esta cuenta. Se puede reintentar.";
     }
 }

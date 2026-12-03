@@ -127,4 +127,25 @@ class ParserMovimientoBancolombiaTest {
         assertEquals("Compras y pagos", resultado.get().categoria());
         assertEquals(null, resultado.get().cuentaOrigen());
     }
+
+    @Test
+    void clasificaComoGastoLaCompraDescritaComoGastasteEnEfectivo() {
+        var resultado = parser.extraerDesdeRemitenteVerificado("Alerta de compra",
+                "Gastaste $60.000 comprando granizados en Guaranda en efectivo.");
+
+        assertTrue(resultado.isPresent());
+        assertEquals("GASTO", resultado.get().tipo());
+        assertEquals(new BigDecimal("60000.00"), resultado.get().monto());
+        assertEquals("Compras y pagos", resultado.get().categoria());
+    }
+
+    @Test
+    void reconoceComoGastoUnaCompraDescritaEnParticipio() {
+        var resultado = parser.extraerDesdeRemitenteVerificado("Compra realizada",
+                "Producto comprado por valor de $60.000 en Guaranda.");
+
+        assertTrue(resultado.isPresent());
+        assertEquals("GASTO", resultado.get().tipo());
+        assertEquals(new BigDecimal("60000.00"), resultado.get().monto());
+    }
 }

@@ -200,6 +200,77 @@ class CCredencialIntegracionTest {
     }
 
     @Test
+    void unDuplicadoExactoSeRechazaCon409() throws Exception {
+        crearCredencial();
+
+        mockMvc.perform(post("/credencial")
+                        .cookie(sesionPropietario)
+                        .header(HttpHeaders.ORIGIN, ORIGEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"imagen\":\"https://example.com/logo.png\","
+                                + "\"nombre\":\"Servidor principal\",\"dominio\":\"servidor.example.com\","
+                                + "\"ip\":\"10.0.0.5\",\"usuario\":\"admin\","
+                                + "\"contrasena\":\"clave-super-secreta\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("DUPLICADO_EXACTO"))
+                .andExpect(jsonPath("$.duplicados[0].nombre").value("Servidor principal"))
+                .andExpect(jsonPath("$.duplicados[0].contrasena").doesNotExist())
+                .andExpect(jsonPath("$.mensaje", not(containsString("clave-super-secreta"))));
+
+        assertEquals(1, credenciales.findByUsuario_IdUsuarioOrderByRecursoAsc(propietario).size());
+    }
+
+    @Test
+    void unCasiDuplicadoRequiereConfirmacionParaGuardarse() throws Exception {
+        crearCredencial();
+
+        mockMvc.perform(post("/credencial")
+                        .cookie(sesionPropietario)
+                        .header(HttpHeaders.ORIGIN, ORIGEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"imagen\":\"https://example.com/logo.png\","
+                                + "\"nombre\":\"Servidor principal\",\"dominio\":\"servidor.example.com\","
+                                + "\"ip\":\"10.0.0.5\",\"usuario\":\"root\","
+                                + "\"contrasena\":\"clave-super-secreta\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("CASI_DUPLICADO"))
+                .andExpect(jsonPath("$.diferencias[0]").value("usuario"));
+
+        assertEquals(1, credenciales.findByUsuario_IdUsuarioOrderByRecursoAsc(propietario).size());
+
+        mockMvc.perform(post("/credencial")
+                        .param("confirmarDuplicado", "true")
+                        .cookie(sesionPropietario)
+                        .header(HttpHeaders.ORIGIN, ORIGEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"imagen\":\"https://example.com/logo.png\","
+                                + "\"nombre\":\"Servidor principal\",\"dominio\":\"servidor.example.com\","
+                                + "\"ip\":\"10.0.0.5\",\"usuario\":\"root\","
+                                + "\"contrasena\":\"clave-super-secreta\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.usuario").value("root"));
+
+        assertEquals(2, credenciales.findByUsuario_IdUsuarioOrderByRecursoAsc(propietario).size());
+    }
+
+    @Test
+    void dosDiferenciasGuardanLaCredencialComoNueva() throws Exception {
+        crearCredencial();
+
+        mockMvc.perform(post("/credencial")
+                        .cookie(sesionPropietario)
+                        .header(HttpHeaders.ORIGIN, ORIGEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"imagen\":\"https://example.com/logo.png\","
+                                + "\"nombre\":\"Servidor principal\",\"dominio\":\"servidor.example.com\","
+                                + "\"ip\":\"10.0.0.6\",\"usuario\":\"root\","
+                                + "\"contrasena\":\"clave-super-secreta\"}"))
+                .andExpect(status().isCreated());
+
+        assertEquals(2, credenciales.findByUsuario_IdUsuarioOrderByRecursoAsc(propietario).size());
+    }
+
+    @Test
     void unaImagenInvalidaImpideCrearLaCredencial() throws Exception {
         mockMvc.perform(post("/credencial")
                         .cookie(sesionPropietario)

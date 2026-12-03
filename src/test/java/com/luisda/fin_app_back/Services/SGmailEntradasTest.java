@@ -34,13 +34,13 @@ class SGmailEntradasTest {
     void encolaUnMensajePorCorreoYEvitaDuplicados() {
         when(repositorio.existsByCuenta_IdFuenteAndGoogleMessageId("cuenta-1", "msg-1")).thenReturn(true);
         cola.encolarMensaje(cuenta(), "msg-1");
-        verify(repositorio, never()).save(any());
+        verify(repositorio, never()).saveAndFlush(any());
 
         when(repositorio.existsByCuenta_IdFuenteAndGoogleMessageId("cuenta-1", "msg-2")).thenReturn(false);
         cola.encolarMensaje(cuenta(), "msg-2");
 
         ArgumentCaptor<MGmailEntradaPendiente> captor = ArgumentCaptor.forClass(MGmailEntradaPendiente.class);
-        verify(repositorio).save(captor.capture());
+        verify(repositorio).saveAndFlush(captor.capture());
         MGmailEntradaPendiente guardada = captor.getValue();
         assertEquals("msg-2", guardada.getGoogleMessageId());
         assertEquals(MGmailEntradaPendiente.ESTADO_EN_ESPERA, guardada.getEstado());
@@ -55,7 +55,7 @@ class SGmailEntradasTest {
         cola.encolarMensaje(cuenta(), "  ");
         cola.encolarMensaje(cuenta(), null);
         cola.encolarNotificacion(null, "historial");
-        verify(repositorio, never()).save(any());
+        verify(repositorio, never()).saveAndFlush(any());
     }
 
     @Test
@@ -63,11 +63,21 @@ class SGmailEntradasTest {
         cola.encolarNotificacion(cuenta(), "12345");
 
         ArgumentCaptor<MGmailEntradaPendiente> captor = ArgumentCaptor.forClass(MGmailEntradaPendiente.class);
-        verify(repositorio).save(captor.capture());
+        verify(repositorio).saveAndFlush(captor.capture());
         MGmailEntradaPendiente guardada = captor.getValue();
         assertNull(guardada.getGoogleMessageId());
         assertEquals("12345", guardada.getHistoryId());
         assertEquals(MGmailEntradaPendiente.ESTADO_EN_ESPERA, guardada.getEstado());
+    }
+
+    @Test
+    void ignoraNotificacionesPubSubRepetidasInclusoTrasProcesarlas() {
+        when(repositorio.existsByCuenta_IdFuenteAndHistoryId("cuenta-1", "history-1"))
+                .thenReturn(true);
+
+        cola.encolarNotificacion(cuenta(), "history-1");
+
+        verify(repositorio, never()).saveAndFlush(any());
     }
 
     @Test
@@ -86,7 +96,8 @@ class SGmailEntradasTest {
 
         assertEquals(MGmailEntradaPendiente.ESTADO_ERROR, entrada.getEstado());
         assertEquals(SGmailEntradas.MAX_INTENTOS, entrada.getIntentos());
-        assertEquals("último fallo", entrada.getUltimoError());
+        assertEquals("No se pudo procesar un correo de esta cuenta. Se puede reintentar.",
+                entrada.getUltimoError());
         verify(repositorio, times(SGmailEntradas.MAX_INTENTOS)).save(entrada);
     }
 
@@ -95,7 +106,8 @@ class SGmailEntradasTest {
         MGmailEntradaPendiente entrada = new MGmailEntradaPendiente();
         entrada.setEstado(MGmailEntradaPendiente.ESTADO_PROCESANDO);
         cola.marcarError(entrada, "x".repeat(5000));
-        assertEquals(2000, entrada.getUltimoError().length());
+        assertEquals("No se pudo procesar un correo de esta cuenta. Se puede reintentar.",
+                entrada.getUltimoError());
     }
 
     @Test
@@ -113,22 +125,25 @@ class SGmailEntradasTest {
         enBackoff.setFechaUltimoIntento(Instant.now());
         enBackoff.setFechaCreacion(Instant.now().minusSeconds(60));
 
-        when(repositorio.findTop200ByEstadoOrderByFechaCreacionAsc(MGmailEntradaPendiente.ESTADO_EN_ESPERA))
-                .thenReturn(List.of(enBackoff, nueva));
+        when(repositorio.buscarDisponibles(any(), any(), any()))
+                .thenReturn(List.of(nueva));
 
         assertEquals(List.of(nueva), cola.pendientes(10));
-
-        enBackoff.setFechaUltimoIntento(Instant.now().minusSeconds(3600));
-        assertEquals(List.of(enBackoff, nueva), cola.pendientes(10));
-        assertEquals(List.of(enBackoff), cola.pendientes(1));
+        verify(repositorio).buscarDisponibles(any(), any(), any());
     }
 
     @Test
-    void marcarProcesadoEliminaLaEntrada() {
+    void marcarProcesadoEliminaMensajesYPreservaMarcadorDeNotificacion() {
         MGmailEntradaPendiente entrada = new MGmailEntradaPendiente();
         entrada.setId("entrada-1");
         cola.marcarProcesado(entrada);
         verify(repositorio).delete(entrada);
+
+        MGmailEntradaPendiente notificacion = new MGmailEntradaPendiente();
+        notificacion.setHistoryId("history-1");
+        cola.marcarProcesado(notificacion);
+        assertEquals(MGmailEntradaPendiente.ESTADO_PROCESADO, notificacion.getEstado());
+        verify(repositorio).save(notificacion);
     }
 
     @Test
@@ -141,15 +156,21 @@ class SGmailEntradasTest {
         enCurso.setId("en-curso");
         enCurso.setEstado(MGmailEntradaPendiente.ESTADO_PROCESANDO);
         enCurso.setFechaUltimoIntento(Instant.now().minusSeconds(60));
-        when(repositorio.findTop200ByEstadoOrderByFechaCreacionAsc(MGmailEntradaPendiente.ESTADO_PROCESANDO))
-                .thenReturn(List.of(atascada, enCurso));
-
         cola.recuperarAtascadas();
 
-        assertEquals(MGmailEntradaPendiente.ESTADO_EN_ESPERA, atascada.getEstado());
-        assertEquals(MGmailEntradaPendiente.ESTADO_PROCESANDO, enCurso.getEstado());
-        verify(repositorio).save(atascada);
-        verify(repositorio, never()).save(enCurso);
+        verify(repositorio).recuperarAtascadas(any(), any(), any(), any());
+    }
+
+    @Test
+    void reintentarErroresLimpiaLosIntentosSoloEnLaCuentaSolicitada() {
+        when(repositorio.reintentarErroresCuenta(any(), any(), any(), any())).thenReturn(2);
+
+        assertEquals(2, cola.reintentarErrores("cuenta-1"));
+
+        verify(repositorio).reintentarErroresCuenta(
+                org.mockito.ArgumentMatchers.eq("cuenta-1"),
+                org.mockito.ArgumentMatchers.eq(MGmailEntradaPendiente.ESTADO_ERROR),
+                org.mockito.ArgumentMatchers.eq(MGmailEntradaPendiente.ESTADO_EN_ESPERA), any());
     }
 
     @Test

@@ -3,8 +3,10 @@ package com.luisda.fin_app_back.Controller;
 import com.luisda.fin_app_back.DTO.CredencialDTO;
 import com.luisda.fin_app_back.DTO.CredencialSecretoDTO;
 import com.luisda.fin_app_back.DTO.CredencialSolicitudDTO;
+import com.luisda.fin_app_back.DTO.DuplicadoCredencialDTO;
 import com.luisda.fin_app_back.DTO.RespuestaModalDTO;
 import com.luisda.fin_app_back.Model.MCredencial;
+import com.luisda.fin_app_back.Services.CredencialDuplicadaException;
 import com.luisda.fin_app_back.Services.SAsistenteChat;
 import com.luisda.fin_app_back.Services.SCredencial;
 import com.luisda.fin_app_back.Services.SUsuarioActivo;
@@ -135,12 +137,16 @@ public class CCredencial {
     @PostMapping
     @Operation(summary = "Crear credencial", description = "Crea una credencial asociada únicamente al usuario autenticado.")
     public ResponseEntity<?> crear(@RequestBody CredencialSolicitudDTO solicitudCredencial,
+                                   @RequestParam(name = "confirmarDuplicado", defaultValue = "false")
+                                   boolean confirmarDuplicado,
                                    HttpServletRequest solicitud) {
         Optional<String> idUsuario = idUsuarioActivo(solicitud);
         if (idUsuario.isEmpty()) return noAutorizado();
         try {
-            MCredencial creada = credenciales.crear(idUsuario.get(), solicitudCredencial);
+            MCredencial creada = credenciales.crear(idUsuario.get(), solicitudCredencial, confirmarDuplicado);
             return ResponseEntity.status(HttpStatus.CREATED).body(dto(creada));
+        } catch (CredencialDuplicadaException error) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(duplicado(error));
         } catch (IllegalArgumentException error) {
             return ResponseEntity.badRequest().body(RespuestaModalDTO.error(error.getMessage(), "credencial"));
         } catch (IllegalStateException error) {
@@ -153,11 +159,16 @@ public class CCredencial {
     @Operation(summary = "Editar credencial", description = "Actualiza una credencial propia. Sin nueva contraseña se conserva la anterior.")
     public ResponseEntity<?> actualizar(@PathVariable String idCredencial,
                                         @RequestBody CredencialSolicitudDTO solicitudCredencial,
+                                        @RequestParam(name = "confirmarDuplicado", defaultValue = "false")
+                                        boolean confirmarDuplicado,
                                         HttpServletRequest solicitud) {
         Optional<String> idUsuario = idUsuarioActivo(solicitud);
         if (idUsuario.isEmpty()) return noAutorizado();
         try {
-            return ResponseEntity.ok(dto(credenciales.actualizar(idCredencial, idUsuario.get(), solicitudCredencial)));
+            return ResponseEntity.ok(dto(credenciales.actualizar(
+                    idCredencial, idUsuario.get(), solicitudCredencial, confirmarDuplicado)));
+        } catch (CredencialDuplicadaException error) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(duplicado(error));
         } catch (IllegalArgumentException error) {
             return ResponseEntity.badRequest().body(RespuestaModalDTO.error(error.getMessage(), "credencial"));
         } catch (IllegalStateException error) {
@@ -201,6 +212,22 @@ public class CCredencial {
                 credencial.getUsuarioAcceso(),
                 credencial.getFechaCreacion(),
                 credencial.getFechaActualizacion());
+    }
+
+    private DuplicadoCredencialDTO duplicado(CredencialDuplicadaException error) {
+        List<DuplicadoCredencialDTO.Coincidencia> coincidencias = error.getDuplicados().stream()
+                .map(credencial -> new DuplicadoCredencialDTO.Coincidencia(
+                        credencial.getIdCredencial(),
+                        credencial.getNombre(),
+                        credencial.getDominio(),
+                        credencial.getIp(),
+                        credencial.getUsuarioAcceso()))
+                .toList();
+        return new DuplicadoCredencialDTO(
+                error.getCodigo(),
+                error.getMessage(),
+                error.getDiferencias(),
+                coincidencias);
     }
 
     private boolean vacio(String valor) {

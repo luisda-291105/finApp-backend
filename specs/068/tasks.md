@@ -18,19 +18,19 @@
 - [x] Request activa: cookie renovada sin mover la expiración absoluta (caracterizado en `migracion-login`)
 - [x] Logout: `jti` revocado y `Max-Age=0` (caracterizado en `migracion-login`)
 - [x] Contraseña legacy: entra y se rehashea (caracterizado en `migracion-login`)
-- [ ] Token de Spring validado por FastAPI y viceversa (pendiente: FastAPI aún no implementa el validador JWT; la fase 1 solo caracteriza Spring)
+- [ ] Token de Spring validado por FastAPI y viceversa (pendiente: FastAPI emite access pero aún no valida tokens; validar ambos sentidos al implementar `usuario_actual` y confirmar línea base Spring)
 
 ## Fase 2: Login, JWT y errores
 
-- [ ] Tests: los cuatro fallos de credenciales, misma respuesta y mismo tiempo
-- [ ] Enum único de errores (público e interno)
-- [ ] Manejador global de errores y formato `RespuestaModalDTO`
-- [ ] Schemas Pydantic con `extra="forbid"` y límites de longitud
-- [ ] Verificador de hash (PBKDF2 y legacy)
-- [ ] Hash ficticio si el usuario no existe
-- [ ] JWT HS256 y cookie `FINAPP_AUTH`
-- [ ] `POST /usuario/login`
-- [ ] Script que genera `ERRORES.md`
+- [x] Tests: los cuatro fallos de credenciales, misma respuesta y tiempo dentro de tolerancia
+- [x] Enum único de errores (público e interno)
+- [x] Manejador global de errores y formato `RespuestaModalDTO`
+- [x] Schemas Pydantic con `extra="forbid"` y límites de longitud
+- [x] Verificador de hash (PBKDF2 y legacy)
+- [x] Hash ficticio Argon2id si el usuario no existe
+- [x] JWT HS256 y cookie `FINAPP_AUTH`
+- [x] `POST /usuario/login`
+- [x] Script que genera `ERRORES.md`
 
 ## Fase 3: Sesión y logout
 

@@ -6,9 +6,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-request_id_context: contextvars.ContextVar[str] = contextvars.ContextVar(
-    "request_id", default="-"
-)
+request_id_context: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 
 
 class JsonFormatter(logging.Formatter):
@@ -18,9 +16,9 @@ class JsonFormatter(logging.Formatter):
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
-            "request_id": request_id_context.get(),
+            "request_id": getattr(record, "request_id", request_id_context.get()),
         }
-        for key in ("method", "path", "status"):
+        for key in ("method", "path", "status", "error_code", "reason_code", "fields"):
             if hasattr(record, key):
                 event[key] = getattr(record, key)
         if record.exc_info:

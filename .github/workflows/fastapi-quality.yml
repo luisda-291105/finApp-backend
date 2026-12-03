@@ -27,7 +27,7 @@ jobs:
       - name: Install service and checks
         run: python -m pip install -e '.[dev]'
       - name: Ruff
-        run: ruff check app tests
+        run: ruff check app tests scripts
       - name: Mypy
         run: mypy app
       - name: Bandit
@@ -40,6 +40,8 @@ jobs:
         run: lint-imports
       - name: Tests
         run: pytest -q
+      - name: Error catalog consistency
+        run: python scripts/generate_errors.py --check
       - name: Gitleaks
         uses: gitleaks/gitleaks-action@v2
         env:

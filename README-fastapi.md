@@ -1,7 +1,7 @@
 # FastAPI migration scaffold
 
 This repository keeps the existing Spring Boot service while the FastAPI service is introduced under `app/`.
-The initial FastAPI slice exposes `GET /health`, reads runtime settings from environment variables, and emits JSON request logs with a validated `X-Request-ID`.
+The FastAPI service exposes `GET /health` and the first auth route, `POST /usuario/login`. It reads runtime settings from environment variables and emits JSON request logs with a validated `X-Request-ID`.
 
 ## Local run
 
@@ -23,8 +23,10 @@ The FastAPI image runs as an unprivileged user. Set the runtime variables in `.e
 docker compose up --build -d
 ```
 
-The image health check uses `/health`. The current compose file starts only the API; it will connect to MySQL after the auth repository is implemented. Supply `DATABASE_URL` then.
+The image health check uses `/health`. The compose file starts only the API. Login requires `DATABASE_URL` pointing at the `usuario` table with the `activo` and `credential_version` columns from the refresh-token Spring baseline.
+
+`FINAPP_JWT_SECRET` must contain Base64 for at least 32 random bytes. Access cookies use `FINAPP_JWT_COOKIE_SECURE` and `FINAPP_JWT_COOKIE_SAME_SITE`; the access lifetime defaults to 900 seconds and the absolute session limit to 28,800 seconds.
 
 ## CI
 
-The `FastAPI quality gates` workflow runs Ruff, mypy, Bandit, pip-audit, Semgrep, import-linter, pytest, Gitleaks, and Trivy. Repository branch protection must require the `Python quality gates` check.
+The `FastAPI quality gates` workflow runs Ruff, mypy, Bandit, pip-audit, Semgrep, import-linter, pytest, error-catalog consistency, Gitleaks, and Trivy. Repository branch protection requires the `Python quality gates` check.

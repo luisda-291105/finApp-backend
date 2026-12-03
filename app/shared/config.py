@@ -19,6 +19,11 @@ class Settings(BaseSettings):
     request_id_header: str = Field(default="X-Request-ID", alias="REQUEST_ID_HEADER")
     api_port: int = Field(default=8000, alias="API_PORT", ge=1, le=65535)
     database_url: str | None = Field(default=None, alias="DATABASE_URL")
+    jwt_secret: str | None = Field(default=None, alias="FINAPP_JWT_SECRET")
+    jwt_access_seconds: int = Field(default=900, alias="FINAPP_SESION_ACCESS_SECONDS", gt=0)
+    jwt_absolute_seconds: int = Field(default=28_800, alias="FINAPP_SESION_ABSOLUTE_SECONDS", gt=0)
+    jwt_cookie_secure: bool = Field(default=True, alias="FINAPP_JWT_COOKIE_SECURE")
+    jwt_cookie_same_site: str = Field(default="Lax", alias="FINAPP_JWT_COOKIE_SAME_SITE")
 
 
 @lru_cache

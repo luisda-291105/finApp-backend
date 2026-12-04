@@ -29,10 +29,14 @@ U2 se verificó con `pytest` (33 tests), Ruff, mypy, `lint-imports` y generació
 ### U3: Identificadores únicos
 
 - [ ] Limpieza aprobada fila por fila
-- [ ] Validadores de formato por campo
-- [ ] Comprobación cruzada `nombre` ↔ `identificacion` con candado
-- [ ] Índice único en `nombre` y, si faltan, en `correo` y `telefono`
-- [ ] Vacíos a `NULL`
+- [x] Validadores de formato por campo
+- [x] Comprobación cruzada `nombre` ↔ `identificacion` con candado
+- [x] Índice único en `nombre` y, si faltan, en `correo` y `telefono` (preflight de solo lectura)
+- [x] Vacíos nuevos de correo y teléfono a `NULL`
+
+U3 implementado en código. La limpieza de datos existentes sigue pendiente: requiere ejecutar
+`scripts/audit_usuario_u3.py` en la base local 3307, revisar y aprobar cada fila antes de corregirla.
+La migración aborta sin escribir datos si encuentra duplicados o conflictos cruzados.
 
 ### U4: Lectura y registro
 

@@ -87,25 +87,32 @@ class UsuarioRepository:
         actual_id = str(uuid.uuid4())
         today = date.today()
         try:
-            with self._engine.begin() as connection:
-                connection.execute(
-                    text("""INSERT INTO usuario
-                        (id_usuario, identificacion, nombre, correo, telefono, contrasena,
-                         fecha_creacion, activo, credential_version)
-                        VALUES (:id, :identificacion, :name, :email, :phone, :password_hash,
-                                :created, 1, 0)"""),
-                    {
-                        "id": actual_id,
-                        "identificacion": identificacion,
-                        "name": name,
-                        "email": email,
-                        "phone": phone,
-                        "password_hash": password_hash,
-                        "created": today,
-                    },
-                )
+            with self._engine.connect() as connection:
+                locked = self._acquire_identifier_lock(connection)
+                try:
+                    with connection.begin():
+                        self._check_cross_identifier(connection, identificacion, name)
+                        connection.execute(
+                            text("""INSERT INTO usuario
+                                (id_usuario, identificacion, nombre, correo, telefono, contrasena,
+                                 fecha_creacion, activo, credential_version)
+                                VALUES (:id, :identificacion, :name, :email, :phone, :password_hash,
+                                        :created, 1, 0)"""),
+                            {
+                                "id": actual_id,
+                                "identificacion": identificacion,
+                                "name": name,
+                                "email": email,
+                                "phone": phone,
+                                "password_hash": password_hash,
+                                "created": today,
+                            },
+                        )
+                finally:
+                    if locked:
+                        self._release_identifier_lock(connection)
         except IntegrityError as error:
-            field = self._duplicate_field(identificacion, email, phone)
+            field = self._duplicate_field(identificacion, name, email, phone)
             raise IdentificadorDuplicado(field or "identificacion") from error
         return Usuario(
             actual_id, identificacion, name, email, phone, password_hash, today
@@ -126,10 +133,15 @@ class UsuarioRepository:
             )
 
     def _duplicate_field(
-        self, identification: str | None, email: str | None, phone: str | None
+        self,
+        identification: str | None,
+        name: str,
+        email: str | None,
+        phone: str | None,
     ) -> str | None:
         checks = (
             ("identificacion", "SELECT 1 FROM usuario WHERE identificacion=:value", identification),
+            ("nombre", "SELECT 1 FROM usuario WHERE nombre=:value", name),
             ("correo", "SELECT 1 FROM usuario WHERE LOWER(correo)=:value", email),
             ("telefono", "SELECT 1 FROM usuario WHERE telefono=:value", phone),
         )
@@ -138,6 +150,41 @@ class UsuarioRepository:
                 if value and connection.execute(text(query), {"value": value}).first():
                     return field
         return None
+
+    def _check_cross_identifier(
+        self, connection: Any, identification: str | None, name: str
+    ) -> None:
+        if identification and connection.execute(
+            text("SELECT 1 FROM usuario WHERE nombre=:value LIMIT 1"),
+            {"value": identification},
+        ).first():
+            raise IdentificadorDuplicado("identificacion")
+        if connection.execute(
+            text("SELECT 1 FROM usuario WHERE identificacion=:value LIMIT 1"),
+            {"value": name},
+        ).first():
+            raise IdentificadorDuplicado("nombre")
+
+    def _acquire_identifier_lock(self, connection: Any) -> bool:
+        if self._engine.dialect.name != "mysql":
+            return False
+        result = connection.execute(
+            text("SELECT GET_LOCK(:lock_name, :timeout)"),
+            {"lock_name": "finapp:usuario:cross_identifiers", "timeout": 5},
+        )
+        acquired = result.scalar_one() == 1
+        connection.commit()
+        if not acquired:
+            raise TimeoutError("No fue posible adquirir el candado de identificadores de usuario.")
+        return True
+
+    @staticmethod
+    def _release_identifier_lock(connection: Any) -> None:
+        connection.execute(
+            text("SELECT RELEASE_LOCK(:lock_name)"),
+            {"lock_name": "finapp:usuario:cross_identifiers"},
+        )
+        connection.commit()
 
     @staticmethod
     def _map_usuario(row: Any) -> Usuario:

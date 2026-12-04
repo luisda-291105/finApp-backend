@@ -77,3 +77,63 @@ def test_registration_schema_accepts_legacy_identifier_alias_and_forbids_mass_as
             contrasena="secreto-de-prueba",
             googleSubject="forbidden",
         )
+
+
+def test_registration_normalizes_fields_without_changing_identifier_semantics() -> None:
+    record = RegistroUsuario(
+        identificacion="  ０００ab-12 ",
+        nombre="  Ana   María  ",
+        correo=" ANA@Example.com ",
+        telefono=" +57 (300) 123-4567 ",
+        contrasena="secreto-de-prueba",
+    )
+
+    assert record.identificacion == "000AB-12"
+    assert record.nombre == "Ana María"
+    assert str(record.correo) == "ana@example.com"
+    assert record.telefono == "+573001234567"
+    assert RegistroUsuario(
+        identificacion="ABC123", nombre="Ana", correo="  ", telefono="  ",
+        contrasena="secreto-de-prueba",
+    ).correo is None
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("identificacion", "administrator"),
+        ("identificacion", "550e8400-e29b-41d4-a716-446655440000"),
+        ("nombre", "ana@example.test"),
+        ("telefono", "+57 123"),
+        ("correo", "not-an-email"),
+        ("contrasena", "        "),
+    ],
+)
+def test_registration_rejects_invalid_field_values(field: str, value: str) -> None:
+    values = {
+        "identificacion": "ABC123",
+        "nombre": "Ana Maria",
+        "correo": None,
+        "telefono": None,
+        "contrasena": "secreto-de-prueba",
+    }
+    values[field] = value
+    with pytest.raises(ValidationError):
+        RegistroUsuario(**values)
+
+
+def test_repository_rejects_cross_identifier_conflicts_but_allows_same_row_match() -> None:
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    repository = UsuarioRepository(engine)
+    repository.crear("ANNA01", "ANNA01", None, None, "pbkdf2$one")
+    repository.crear("BETO01", "Beto Uno", None, None, "pbkdf2$two")
+
+    with pytest.raises(IdentificadorDuplicado) as name_conflict:
+        repository.crear("CARLA01", "ANNA01", None, None, "pbkdf2$three")
+    with pytest.raises(IdentificadorDuplicado) as identification_conflict:
+        repository.crear("Beto Uno", "Carla Uno", None, None, "pbkdf2$four")
+
+    assert name_conflict.value.campo == "nombre"
+    assert identification_conflict.value.campo == "identificacion"
+    engine.dispose()

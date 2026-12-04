@@ -6,3 +6,4 @@ alembic
 pyjwt
 pwdlib[argon2,bcrypt]
 pydantic-settings
+email-validator

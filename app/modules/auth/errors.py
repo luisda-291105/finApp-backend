@@ -209,7 +209,7 @@ def register_exception_handlers(application: FastAPI) -> None:
                 "tipo": "error",
                 "mensaje": error.message,
                 "campo": error.field,
-                "datos": None,
+                "datos": {"code": error.code, "campos": error.fields},
             },
         )
 

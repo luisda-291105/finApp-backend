@@ -183,7 +183,7 @@ def make_user(password_hash: str) -> Usuario:
         id_usuario="1101383776",
         identificacion="1101383776",
         nombre="Ana Caracterización",
-        correo="ana@example.test",
+        correo="ana@example.com",
         telefono="+573001234567",
         password_hash=password_hash,
         fecha_creacion=date(2026, 1, 2),
@@ -420,7 +420,7 @@ def test_registration_keeps_password_out_of_response_and_stores_a_verifiable_has
         json={
             "idUsuario": "1101383776",
             "nombre": "Ana Caracterización",
-            "correo": "ANA@example.test",
+            "correo": "ANA@example.com",
             "telefono": "+573001234567",
             "contrasena": TEST_CREDENTIAL,
         },
@@ -447,9 +447,9 @@ def test_registration_reports_duplicate_id_email_and_phone_fields() -> None:
     passwords = PasswordVerifier()
     client, _ = make_client(MemoryUsers([make_user(passwords.hash_password(TEST_CREDENTIAL))]))
     cases = [
-        ("1101383776", "ana-nueva@example.test", "+573009998877", "idUsuario"),
-        ("1101383777", "ANA@example.test", "+573009998877", "correo"),
-        ("1101383778", "ana-nueva@example.test", "+573001234567", "telefono"),
+            ("1101383776", "ana-nueva@example.com", "+573009998877", "idUsuario"),
+            ("1101383777", "ANA@example.com", "+573009998877", "correo"),
+            ("1101383778", "ana-nueva@example.com", "+573001234567", "telefono"),
     ]
 
     for user_id, email, phone, field in cases:

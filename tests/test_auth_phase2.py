@@ -158,7 +158,7 @@ def test_auth_failure_logs_internal_reason_with_request_id(
     )
 
 
-def test_login_legacy_plain_password_succeeds_and_rehashes_to_argon2id() -> None:
+def test_login_legacy_plain_password_succeeds_and_rehashes_to_spring_compatible_pbkdf2() -> None:
     repository = MemoryUsers([user(VALID_CREDENTIAL)])
     client, _, _ = make_client(repository)
 
@@ -166,10 +166,10 @@ def test_login_legacy_plain_password_succeeds_and_rehashes_to_argon2id() -> None
 
     assert response.status_code == 200
     stored = repository.users[0].password_hash
-    assert stored.startswith("$argon2id$")
+    assert stored.startswith("pbkdf2$")
 
 
-def test_login_with_pbkdf2_legacy_hash_succeeds_and_rehashes() -> None:
+def test_login_with_pbkdf2_hash_succeeds_without_rehashing() -> None:
     passwords = PasswordVerifier()
     repository = MemoryUsers([user(passwords.hash_pbkdf2(VALID_CREDENTIAL, salt=bytes(range(16))))])
     client, _, _ = make_client(repository)
@@ -177,7 +177,7 @@ def test_login_with_pbkdf2_legacy_hash_succeeds_and_rehashes() -> None:
     response = post_login(client, "u-1")
 
     assert response.status_code == 200
-    assert repository.users[0].password_hash.startswith("$argon2id$")
+    assert repository.users[0].password_hash.startswith("pbkdf2$")
 
 
 def test_password_verifier_rejects_malformed_hashes() -> None:
@@ -188,6 +188,14 @@ def test_password_verifier_rejects_malformed_hashes() -> None:
         False,
     )
     assert passwords.verify_and_check(VALID_CREDENTIAL, "$argon2id$malformed") == (False, False)
+
+
+def test_argon2id_writes_only_when_the_explicit_switch_is_enabled() -> None:
+    default_writer = PasswordVerifier()
+    argon_writer = PasswordVerifier(write_format="argon2id")
+
+    assert default_writer.hash_password(VALID_CREDENTIAL).startswith("pbkdf2$")
+    assert argon_writer.hash_password(VALID_CREDENTIAL).startswith("$argon2id$")
 
 
 def test_login_success_sets_contract_response_hs256_cookie_and_no_store() -> None:
@@ -211,7 +219,7 @@ def test_login_success_sets_contract_response_hs256_cookie_and_no_store() -> Non
     }
 
     cookie = SimpleCookie()
-    cookie.load(response.headers["set-cookie"])
+    cookie.load("\n".join(response.headers.get_list("set-cookie")))
     auth_cookie = cookie["FINAPP_AUTH"]
     assert auth_cookie["httponly"]
     assert auth_cookie["secure"]

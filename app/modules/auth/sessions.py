@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -27,6 +28,40 @@ class RefreshFamily:
     absolute_expiration: int
     revoked: bool
     credential_version: int
+
+
+class TokenDenyList(Protocol):
+    def revoke(self, token_id: str, expires_at: int) -> None: ...
+
+    def contains(self, token_id: str) -> bool: ...
+
+
+class InMemoryTokenDenyList:
+    """Short lived revocations for stateless Spring access tokens."""
+
+    def __init__(self) -> None:
+        self._expires_at: dict[str, int] = {}
+        self._lock = threading.Lock()
+
+    def revoke(self, token_id: str, expires_at: int) -> None:
+        now = int(time.time())
+        with self._lock:
+            expired = [key for key, expiry in self._expires_at.items() if expiry <= now]
+            for key in expired:
+                del self._expires_at[key]
+            if expires_at > now:
+                self._expires_at[token_id] = expires_at
+
+    def contains(self, token_id: str) -> bool:
+        now = int(time.time())
+        with self._lock:
+            expired = [key for key, expiry in self._expires_at.items() if expiry <= now]
+            for key in expired:
+                del self._expires_at[key]
+            return self._expires_at.get(token_id, 0) > now
+
+
+_token_deny_list = InMemoryTokenDenyList()
 
 
 class SessionRepository(Protocol):
@@ -212,14 +247,22 @@ class RefreshedSession:
 
 class SessionService:
     def __init__(
-        self, repository: SessionRepository, tokens: TokenService, settings: Settings
+        self,
+        repository: SessionRepository,
+        tokens: TokenService,
+        settings: Settings,
+        token_deny_list: TokenDenyList | None = None,
     ) -> None:
         self.repository = repository
         self.tokens = tokens
         self.settings = settings
+        self.token_deny_list = token_deny_list or _token_deny_list
 
     def authenticate_access(self, value: str) -> tuple[AuthUser, dict[str, object]]:
-        claims = self.tokens.decode_allow_expired(value, "access")
+        try:
+            claims = self.tokens.decode_allow_expired(value, "access")
+        except AuthFailure:
+            return self._authenticate_spring_access(value)
         family = self.repository.get_family(str(claims["fam"]))
         if family is None or family.revoked or family.user_id != str(claims.get("sub", "")):
             raise AuthFailure(ErrorCode.REVOKED)
@@ -289,7 +332,30 @@ class SessionService:
                 if isinstance(family_id, str):
                     self.repository.revoke_family(family_id)
             except AuthFailure:
-                return
+                try:
+                    claims = self.tokens.decode_spring_access(access_value)
+                    self.token_deny_list.revoke(str(claims["jti"]), int(claims["exp"]))
+                except (AuthFailure, KeyError, TypeError, ValueError):
+                    return
+
+    def _authenticate_spring_access(self, value: str) -> tuple[AuthUser, dict[str, object]]:
+        claims = self.tokens.decode_spring_access(value)
+        now = int(time.time())
+        if int(claims["exp"]) <= now:
+            raise AuthFailure(ErrorCode.INACTIVITY)
+        activity_ms = claims.get("actividad")
+        if not isinstance(activity_ms, int):
+            issued_at = claims.get("iat")
+            activity_ms = int(issued_at) * 1000 if isinstance(issued_at, int) else 0
+        inactivity_limit = self.settings.jwt_refresh_inactivity_seconds
+        if activity_ms <= 0 or now - activity_ms // 1000 > inactivity_limit:
+            raise AuthFailure(ErrorCode.INACTIVITY)
+        if self.token_deny_list.contains(str(claims["jti"])):
+            raise AuthFailure(ErrorCode.REVOKED)
+        user = self.repository.get_user(str(claims["sub"]))
+        if user is None or not user.activo:
+            raise AuthFailure(ErrorCode.REVOKED)
+        return user, claims
 
 
 def cleanup_expired_sessions() -> int:

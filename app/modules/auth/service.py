@@ -44,6 +44,10 @@ class AuthService:
         self._sessions = sessions
         self._rate_limiter = rate_limiter
 
+    def has_registered_users(self) -> bool:
+        has_registered = getattr(self._users, "has_registered_users", None)
+        return bool(has_registered()) if callable(has_registered) else True
+
     def login(self, identifier: str, password: str, client_ip: str = "127.0.0.1") -> LoginResult:
         if self._rate_limiter is not None:
             self._rate_limiter.check(identifier, client_ip)

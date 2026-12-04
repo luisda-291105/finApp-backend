@@ -64,6 +64,12 @@ def login(
     request: Request,
     auth: AuthService = Depends(get_auth_service),  # noqa: B008
 ) -> ResponseModal:
+    if not auth.has_registered_users():
+        return ResponseModal(
+            tipo="aviso",
+            mensaje="Aún no hay cuentas registradas. Crea una cuenta para comenzar.",
+            campo="credenciales",
+        )
     client_ip = get_client_ip(request, auth.settings)
     result = auth.login(credentials.identificador, credentials.contrasena, client_ip)
     same_site = _same_site(auth.settings.jwt_cookie_same_site)

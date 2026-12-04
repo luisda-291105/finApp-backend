@@ -1,6 +1,7 @@
 """Typed environment settings for the FastAPI service."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,6 +20,9 @@ class Settings(BaseSettings):
     request_id_header: str = Field(default="X-Request-ID", alias="REQUEST_ID_HEADER")
     api_port: int = Field(default=8000, alias="API_PORT", ge=1, le=65535)
     database_url: str | None = Field(default=None, alias="DATABASE_URL")
+    password_hash_write: Literal["pbkdf2", "argon2id"] = Field(
+        default="pbkdf2", alias="PASSWORD_HASH_WRITE"
+    )
     trusted_proxy_cidrs: str = Field(
         default="127.0.0.1/32,::1/128", alias="FINAPP_PROXIES_CONFIABLES"
     )

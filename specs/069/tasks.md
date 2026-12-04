@@ -11,8 +11,10 @@
 
 ### U1: Tests de caracterización
 
-- [ ] Portar los dos tests de Spring a `pytest`
-- [ ] Validación, duplicados, IDOR y compatibilidad de hash y de token
+- [x] Portar a `pytest` los contratos de autenticación y registro inicial de los dos tests de Spring
+- [x] Validación, duplicados, protección de usuario activo frente a IDOR, compatibilidad HS256 con tokens Spring y PBKDF2 verificable por ambos backends
+
+U1 se verificó con `pytest` (28 tests) y Ruff. El escritor de hashes predeterminado ahora es PBKDF2; Argon2id solo se escribe con `PASSWORD_HASH_WRITE=argon2id`, reservado para U7. El token Spring stateless conserva revocación en memoria en FastAPI.
 
 ### U2: Modelo, repositorio y esquemas
 

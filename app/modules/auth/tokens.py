@@ -114,6 +114,30 @@ class TokenService:
             raise AuthFailure(ErrorCode.REVOKED)
         return claims
 
+    def decode_spring_access(self, value: str) -> dict[str, object]:
+        """Read the stateless HS256 access-token shape issued by the Spring backend."""
+        try:
+            claims = jwt.decode(
+                value, self._key, algorithms=["HS256"], options={"verify_exp": False}
+            )
+        except jwt.PyJWTError as error:
+            raise AuthFailure(ErrorCode.REVOKED) from error
+        if (
+            not isinstance(claims.get("sub"), str)
+            or not claims["sub"].strip()
+            or not isinstance(claims.get("jti"), str)
+            or not claims["jti"].strip()
+            or not isinstance(claims.get("exp"), int)
+            or not isinstance(claims.get("expiraEn"), int)
+            or "fam" in claims
+            or "tipo" in claims
+        ):
+            raise AuthFailure(ErrorCode.REVOKED)
+        expiration_ms = int(claims["exp"]) * 1000
+        if abs(int(claims["expiraEn"]) - expiration_ms) >= 1000:
+            raise AuthFailure(ErrorCode.REVOKED)
+        return claims
+
     @staticmethod
     def hash_refresh(value: str) -> str:
         return base64.b64encode(hashlib.sha256(value.encode("utf-8")).digest()).decode("ascii")

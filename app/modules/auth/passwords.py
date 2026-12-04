@@ -10,6 +10,8 @@ import secrets
 from pwdlib import PasswordHash
 from pwdlib.exceptions import PwdlibError
 
+from app.shared.config import get_settings
+
 
 class PasswordVerifier:
     PBKDF2_PREFIX = "pbkdf2$"
@@ -17,16 +19,21 @@ class PasswordVerifier:
     SALT_BYTES = 16
     HASH_BYTES = 32
 
-    def __init__(self) -> None:
+    def __init__(self, write_format: str | None = None) -> None:
         self._argon2 = PasswordHash.recommended()
         self.dummy_hash = self._argon2.hash(secrets.token_urlsafe(32))
         self.legacy_support_enabled = True
+        self.write_format = write_format or get_settings().password_hash_write
 
     def disable_legacy_support(self) -> None:
         self.legacy_support_enabled = False
 
     def hash_password(self, password: str) -> str:
-        return self._argon2.hash(password)
+        if self.write_format == "argon2id":
+            return self._argon2.hash(password)
+        if self.write_format != "pbkdf2":
+            raise ValueError("PASSWORD_HASH_WRITE debe ser 'pbkdf2' o 'argon2id'.")
+        return self.hash_pbkdf2(password)
 
     def hash_pbkdf2(self, password: str, salt: bytes | None = None) -> str:
         actual_salt = salt or secrets.token_bytes(self.SALT_BYTES)
@@ -50,11 +57,13 @@ class PasswordVerifier:
             if not self.legacy_support_enabled:
                 return False, False
             verified = self._verify_pbkdf2(password, stored)
-            return verified, verified
+            return verified, verified and self.write_format != "pbkdf2"
         if stored.startswith("$argon2"):
             try:
                 verified, replacement = self._argon2.verify_and_update(password, stored)
-                return verified, replacement is not None
+                return verified, verified and (
+                    self.write_format != "argon2id" or replacement is not None
+                )
             except (PwdlibError, ValueError, TypeError):
                 return False, False
         if not self.legacy_support_enabled:

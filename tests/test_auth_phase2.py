@@ -3,21 +3,23 @@
 from __future__ import annotations
 
 import time
+import uuid
 from datetime import date
 from http.cookies import SimpleCookie
 
 import jwt
 import pytest
 from fastapi.testclient import TestClient
+from pwdlib.hashers.bcrypt import BcryptHasher
 from sqlalchemy import create_engine, text
 
 from app.main import create_app
 from app.modules.auth.errors import ErrorCode
-from app.modules.auth.passwords import PasswordVerifier
-from app.modules.auth.repository import AuthUser, SqlAlchemyUserRepository
 from app.modules.auth.router import get_auth_service
 from app.modules.auth.service import AuthService
 from app.modules.auth.tokens import TokenService
+from app.modules.usuarios.api import PasswordVerifier, Usuario
+from app.modules.usuarios.repository import UsuarioRepository
 from app.shared.config import Settings
 
 TEST_SIGNING_KEY = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
@@ -26,12 +28,12 @@ VALID_CREDENTIAL = "Clave-segura-123"
 
 
 class MemoryUsers:
-    def __init__(self, users: list[AuthUser] | None = None, failure: Exception | None = None):
+    def __init__(self, users: list[Usuario] | None = None, failure: Exception | None = None):
         self.users = users or []
         self.failure = failure
         self.lookups = 0
 
-    def find_candidates(self, identifier: str) -> list[AuthUser]:
+    def buscar_por_identificador(self, identifier: str) -> list[Usuario]:
         self.lookups += 1
         if self.failure:
             raise self.failure
@@ -42,18 +44,45 @@ class MemoryUsers:
             if normalized
             in {
                 user.id_usuario.casefold(),
+                (user.identificacion or "").casefold(),
                 user.nombre.casefold(),
                 (user.correo or "").casefold(),
                 user.telefono or "",
             }
         ]
 
-    def update_password(self, user_id: str, password_hash: str) -> None:
+    def hay_usuarios_registrados(self) -> bool:
+        if self.failure:
+            raise self.failure
+        return bool(self.users)
+
+    def actualizar_hash(
+        self, user_id: str, password_hash: str, old_hash: str | None = None
+    ) -> bool:
         for user in self.users:
-            if user.id_usuario == user_id:
+            if user.id_usuario == user_id and (
+                old_hash is None or user.password_hash == old_hash
+            ):
                 user.password_hash = password_hash
-                return
-        raise LookupError(user_id)
+                return True
+        return False
+
+    def crear(
+        self, identification: str | None, name: str, email: str | None,
+        phone: str | None, password_hash: str,
+    ) -> Usuario:
+        created = Usuario(
+            str(uuid.uuid4()), identification, name, email, phone,
+            password_hash, date.today(),
+        )
+        self.users.append(created)
+        return created
+
+    def buscar_por_id(self, user_id: str) -> Usuario | None:
+        return next((user for user in self.users if user.id_usuario == user_id), None)
+
+    def contar_hashes_legacy(self) -> int:
+        return sum(not user.password_hash.startswith("$argon2") for user in self.users)
 
 
 def make_client(repository: MemoryUsers):
@@ -75,9 +104,10 @@ def make_client(repository: MemoryUsers):
 
 def user(
     password_hash: str, *, user_id: str = "u-1", name: str = "Ana", active: bool = True
-) -> AuthUser:
-    return AuthUser(
+) -> Usuario:
+    return Usuario(
         id_usuario=user_id,
+        identificacion=user_id,
         nombre=name,
         correo=f"{user_id}@example.test",
         telefono="+573001234567",
@@ -188,6 +218,14 @@ def test_password_verifier_rejects_malformed_hashes() -> None:
         False,
     )
     assert passwords.verify_and_check(VALID_CREDENTIAL, "$argon2id$malformed") == (False, False)
+
+
+def test_spring_bcrypt_hash_verifies_and_is_rewritten_using_the_transition_format() -> None:
+    passwords = PasswordVerifier()
+    stored = BcryptHasher().hash(VALID_CREDENTIAL)
+
+    assert passwords.verify_and_check(VALID_CREDENTIAL, stored) == (True, True)
+    assert passwords.verify_and_check("incorrecta", stored) == (False, False)
 
 
 def test_argon2id_writes_only_when_the_explicit_switch_is_enabled() -> None:
@@ -312,6 +350,7 @@ def test_sqlalchemy_repository_uses_user_fields_and_updates_password() -> None:
                 """
                 CREATE TABLE usuario (
                     id_usuario TEXT PRIMARY KEY,
+                    identificacion TEXT,
                     nombre TEXT NOT NULL,
                     correo TEXT,
                     telefono TEXT,
@@ -327,13 +366,16 @@ def test_sqlalchemy_repository_uses_user_fields_and_updates_password() -> None:
             text(
                 """
                 INSERT INTO usuario
-                    (id_usuario, nombre, correo, telefono, contrasena, fecha_creacion,
+                    (id_usuario, identificacion, nombre, correo, telefono, contrasena,
+                     fecha_creacion,
                      activo, credential_version)
-                VALUES (:id, :name, :email, :phone, :password_hash, :created, :active, :version)
+                VALUES (:id, :identification, :name, :email, :phone, :password_hash,
+                        :created, :active, :version)
                 """
             ),
             {
                 "id": "1101383776",
+                "identification": "1101383776",
                 "name": "Ana Pérez",
                 "email": "ana@example.test",
                 "phone": "+573001234567",
@@ -343,19 +385,19 @@ def test_sqlalchemy_repository_uses_user_fields_and_updates_password() -> None:
                 "version": 0,
             },
         )
-    repository = SqlAlchemyUserRepository(engine)
+    repository = UsuarioRepository(engine)
 
-    assert repository.find_candidates("1101383776")[0].id_usuario == "1101383776"
-    assert repository.find_candidates("ANA@EXAMPLE.TEST")[0].correo == "ana@example.test"
-    assert repository.find_candidates("ana pérez")[0].nombre == "Ana Pérez"
-    assert repository.find_candidates("+57 (300) 123-4567")[0].telefono == "+573001234567"
-    assert repository.find_candidates("1101383776' OR 1=1 --") == []
+    assert repository.buscar_por_identificador("1101383776")[0].id_usuario == "1101383776"
+    assert repository.buscar_por_identificador("ANA@EXAMPLE.TEST")[0].correo == "ana@example.test"
+    assert repository.buscar_por_identificador("ana pérez")[0].nombre == "Ana Pérez"
+    assert repository.buscar_por_identificador("+57 (300) 123-4567")[0].telefono == "+573001234567"
+    assert repository.buscar_por_identificador("1101383776' OR 1=1 --") == []
 
-    repository.update_password("1101383776", "argon2-hash")
+    repository.actualizar_hash("1101383776", "pbkdf2-hash", "legacy")
     with engine.connect() as connection:
         stored = connection.execute(
             text("SELECT contrasena FROM usuario WHERE id_usuario = :user_id"),
             {"user_id": "1101383776"},
         ).scalar_one()
-    assert stored == "argon2-hash"
+    assert stored == "pbkdf2-hash"
     engine.dispose()

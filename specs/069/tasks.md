@@ -18,11 +18,13 @@ U1 se verificó con `pytest` (28 tests) y Ruff. El escritor de hashes predetermi
 
 ### U2: Modelo, repositorio y esquemas
 
-- [ ] `models.py` (solo `usuario`) con `identificacion` y UUID
-- [ ] Migración de la columna, el relleno y los índices, con reversa
-- [ ] `repository.py`, `schemas.py`, excepciones de dominio y `api.py`
-- [ ] `passwords.py` con verificador multi-formato (lee legacy, PBKDF2, BCrypt y Argon2id) y el interruptor de escritura apagado
-- [ ] `auth` pasa a usar `usuarios.api`, con `import-linter`
+- [x] `models.py` (solo `usuario`) con `identificacion` y UUID
+- [x] Migración de la columna, el relleno y el índice único, con downgrade reversible
+- [x] `repository.py`, `schemas.py`, excepciones de dominio, servicio y `api.py`
+- [x] `passwords.py` con verificador multi-formato (lee legacy, PBKDF2, BCrypt y Argon2id) y escritura PBKDF2 por defecto
+- [x] `auth` pasa a usar `usuarios.api`; `import-linter` impone el límite de módulos
+
+U2 se verificó con `pytest` (33 tests), Ruff, mypy, `lint-imports` y generación offline MySQL de upgrade/downgrade Alembic. La migración todavía no se aplicó a MySQL porque el contenedor `db-test` no está disponible.
 
 ### U3: Identificadores únicos
 

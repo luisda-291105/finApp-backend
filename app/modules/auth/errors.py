@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.modules.usuarios.api import UsuarioRegistroInvalido
 from app.shared.config import get_settings
 from app.shared.logging import request_id_context
 
@@ -95,14 +96,6 @@ class AuthFailure(Exception):
         self.fields = fields or []
         self.retry_after = retry_after
         super().__init__(reason.value)
-
-
-class RegistrationFailure(Exception):
-    def __init__(self, status_code: int, message: str, field: str | None = None) -> None:
-        self.status_code = status_code
-        self.message = message
-        self.field = field
-        super().__init__(message)
 
 
 def _error_response(
@@ -197,9 +190,9 @@ def _request_id_header(request: Request) -> str:
 
 
 def register_exception_handlers(application: FastAPI) -> None:
-    @application.exception_handler(RegistrationFailure)
+    @application.exception_handler(UsuarioRegistroInvalido)
     async def registration_failure_handler(
-        request: Request, error: RegistrationFailure
+        request: Request, error: UsuarioRegistroInvalido
     ) -> JSONResponse:
         request_id = _request_id(request)
         logger.info(

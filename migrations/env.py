@@ -1,9 +1,11 @@
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from app.modules.usuarios.models import Base as UsuariosBase
 from app.shared.config import get_settings
 
 config = context.config
+target_metadata = UsuariosBase.metadata
 url = get_settings().database_url
 if url:
     config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
@@ -15,6 +17,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
+        target_metadata=target_metadata,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -27,7 +30,7 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
     with connectable.connect() as connection:
-        context.configure(connection=connection, compare_type=True)
+        context.configure(connection=connection, compare_type=True, target_metadata=target_metadata)
         with context.begin_transaction():
             context.run_migrations()
 

@@ -11,12 +11,17 @@ import jwt
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from app.modules.auth.passwords import PasswordVerifier
-from app.modules.auth.repository import AuthUser
-from app.modules.auth.router import get_auth_service, get_session_service, get_user_repository
+from app.modules.auth.router import get_auth_service, get_session_service
 from app.modules.auth.service import AuthService
 from app.modules.auth.sessions import RefreshFamily, SessionService
 from app.modules.auth.tokens import TokenService
+from app.modules.usuarios.api import (
+    IdentificadorDuplicado,
+    PasswordVerifier,
+    Usuario,
+    UsuarioRegistroInvalido,
+    get_usuarios_api,
+)
 from app.shared.config import Settings
 
 SIGNING_KEY = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
@@ -25,11 +30,11 @@ TEST_CREDENTIAL = "Prueba-segura-123"
 
 
 class MemoryUsers:
-    def __init__(self, users: list[AuthUser] | None = None) -> None:
+    def __init__(self, users: list[Usuario] | None = None) -> None:
         self.users = users or []
         self.sessions: MemorySessions | None = None
 
-    def find_candidates(self, identifier: str) -> list[AuthUser]:
+    def buscar_por_identificador(self, identifier: str) -> list[Usuario]:
         normalized = identifier.strip().casefold()
         return [
             user
@@ -37,39 +42,78 @@ class MemoryUsers:
             if normalized
             in {
                 user.id_usuario.casefold(),
+                (user.identificacion or "").casefold(),
                 user.nombre.casefold(),
                 (user.correo or "").casefold(),
                 user.telefono or "",
             }
         ]
 
-    def update_password(self, user_id: str, password_hash: str) -> None:
+    def actualizar_hash(
+        self, user_id: str, password_hash: str, old_hash: str | None = None
+    ) -> bool:
         user = next(user for user in self.users if user.id_usuario == user_id)
+        if old_hash is not None and user.password_hash != old_hash:
+            return False
         user.password_hash = password_hash
+        return True
+
+    def crear(
+        self, identification: str | None, name: str, email: str | None,
+        phone: str | None, password_hash: str,
+    ) -> Usuario:
+        conflicts = self.registration_conflict(identification, email, phone)
+        if conflicts:
+            from app.modules.usuarios.api import IdentificadorDuplicado
+
+            raise IdentificadorDuplicado(conflicts)
+        created = Usuario(
+            str(uuid.uuid4()), identification, name, email, phone, password_hash,
+            date.today(),
+        )
+        self.users.append(created)
+        return created
+
+    def registrar(
+        self, identification: str, name: str, email: str | None,
+        phone: str | None, password: str,
+    ) -> Usuario:
+        identification = identification.strip()
+        name = name.strip()
+        if not identification:
+            raise UsuarioRegistroInvalido(400, "Identificación obligatoria", "identificacion")
+        if not name:
+            raise UsuarioRegistroInvalido(400, "Nombre obligatorio", "nombre")
+        if len(password) < 8:
+            raise UsuarioRegistroInvalido(400, "Contraseña demasiado corta", "contrasena")
+        try:
+            return self.crear(
+                identification,
+                name,
+                email.strip().lower() if email and email.strip() else None,
+                phone.strip() if phone and phone.strip() else None,
+                PasswordVerifier().hash_password(password),
+            )
+        except IdentificadorDuplicado as error:
+            field = "idUsuario" if error.campo == "identificacion" else error.campo
+            raise UsuarioRegistroInvalido(409, "Dato duplicado", field) from error
 
     def registration_conflict(
-        self, user_id: str, email: str | None, phone: str | None
+        self, identification: str | None, email: str | None, phone: str | None
     ) -> str | None:
         for user in self.users:
-            if user.id_usuario == user_id:
-                return "idUsuario"
+            if identification and user.identificacion == identification:
+                return "identificacion"
             if email and user.correo and user.correo.casefold() == email.casefold():
                 return "correo"
             if phone and user.telefono == phone:
                 return "telefono"
         return None
 
-    def create_user(
-        self, user_id: str, name: str, email: str | None, phone: str | None, password_hash: str
-    ) -> AuthUser:
-        created = AuthUser(user_id, name, email, phone, password_hash, date.today())
-        self.users.append(created)
-        return created
-
-    def has_registered_users(self) -> bool:
+    def hay_usuarios_registrados(self) -> bool:
         return bool(self.users)
 
-    def legacy_password_count(self) -> int:
+    def contar_hashes_legacy(self) -> int:
         return sum(not user.password_hash.startswith("$argon2") for user in self.users)
 
 
@@ -103,7 +147,7 @@ class MemorySessions:
                 family.used_at, family.absolute_expiration, True, family.credential_version,
             )
 
-    def get_user(self, user_id: str) -> AuthUser | None:
+    def get_user(self, user_id: str) -> Usuario | None:
         return next((user for user in self.users.users if user.id_usuario == user_id), None)
 
     def cleanup(self, now: int) -> int:
@@ -127,16 +171,17 @@ def make_client(repository: MemoryUsers) -> tuple[TestClient, PasswordVerifier]:
     auth = AuthService(repository, passwords, tokens, settings, sessions)
     application = create_app(settings=settings)
     application.dependency_overrides[get_auth_service] = lambda: auth
-    application.dependency_overrides[get_user_repository] = lambda: repository
+    application.dependency_overrides[get_usuarios_api] = lambda: repository
     application.dependency_overrides[get_session_service] = lambda: SessionService(
         sessions, tokens, settings
     )
     return TestClient(application, raise_server_exceptions=False), passwords
 
 
-def make_user(password_hash: str) -> AuthUser:
-    return AuthUser(
+def make_user(password_hash: str) -> Usuario:
+    return Usuario(
         id_usuario="1101383776",
+        identificacion="1101383776",
         nombre="Ana Caracterización",
         correo="ana@example.test",
         telefono="+573001234567",
@@ -208,8 +253,8 @@ def test_wrong_password_keeps_the_generic_unauthorized_response() -> None:
 def test_active_user_is_taken_from_the_signed_token_not_a_requested_user_id() -> None:
     passwords = PasswordVerifier()
     first = make_user(passwords.hash_password(TEST_CREDENTIAL))
-    second = AuthUser(
-        "another-user", "Beto", "beto@example.test", None,
+    second = Usuario(
+        "another-user", "another-id", "Beto", "beto@example.test", None,
         passwords.hash_password(TEST_CREDENTIAL),
         date(2026, 1, 2),
     )
@@ -383,7 +428,8 @@ def test_registration_keeps_password_out_of_response_and_stores_a_verifiable_has
 
     assert response.status_code == 201
     assert "contrasena" not in response.text
-    assert response.json()["idUsuario"] == "1101383776"
+    assert len(response.json()["idUsuario"]) == 36
+    assert repository.users[0].identificacion == "1101383776"
     assert repository.users[0].password_hash.startswith("pbkdf2$")
     assert passwords.verify_and_check(TEST_CREDENTIAL, repository.users[0].password_hash)[0] is True
 

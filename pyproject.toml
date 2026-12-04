@@ -15,7 +15,7 @@ dependencies = [
   "pymysql>=1.1,<2",
   "alembic>=1.14,<2",
   "PyJWT>=2.10,<3",
-  "pwdlib[argon2]>=0.2,<1",
+  "pwdlib[argon2,bcrypt]>=0.2,<1",
 ]
 
 [project.optional-dependencies]
@@ -55,4 +55,18 @@ root_packages = ["app"]
 [[tool.importlinter.contracts]]
 name = "Feature modules only cross-import through public APIs"
 type = "layers"
-layers = ["app.modules.auth", "app.shared"]
+layers = ["app.modules.auth", "app.modules.usuarios", "app.shared"]
+
+[[tool.importlinter.contracts]]
+name = "Auth accesses usuarios only through its public API"
+type = "forbidden"
+source_modules = ["app.modules.auth"]
+allow_indirect_imports = true
+forbidden_modules = [
+  "app.modules.usuarios.errors",
+  "app.modules.usuarios.models",
+  "app.modules.usuarios.passwords",
+  "app.modules.usuarios.repository",
+  "app.modules.usuarios.schemas",
+  "app.modules.usuarios.service",
+]

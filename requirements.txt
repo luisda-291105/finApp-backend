@@ -4,5 +4,5 @@ sqlalchemy
 pymysql
 alembic
 pyjwt
-pwdlib[argon2]
+pwdlib[argon2,bcrypt]
 pydantic-settings

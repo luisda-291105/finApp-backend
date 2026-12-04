@@ -13,8 +13,8 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
 from app.modules.auth.errors import AuthFailure, ErrorCode
-from app.modules.auth.repository import AuthUser, SqlAlchemyUserRepository
 from app.modules.auth.tokens import AccessToken, SessionToken, TokenService
+from app.modules.usuarios.api import Usuario, get_usuarios_api
 from app.shared.config import Settings, get_settings
 
 
@@ -82,7 +82,7 @@ class SessionRepository(Protocol):
 
     def revoke_family(self, family_id: str) -> None: ...
 
-    def get_user(self, user_id: str) -> AuthUser | None: ...
+    def get_user(self, user_id: str) -> Usuario | None: ...
 
     def cleanup(self, now: int) -> int: ...
 
@@ -90,7 +90,7 @@ class SessionRepository(Protocol):
 class SqlAlchemySessionRepository:
     def __init__(self, engine: Engine) -> None:
         self.engine = engine
-        self.users = SqlAlchemyUserRepository(engine)
+        self.users = get_usuarios_api()
 
     def create_family(
         self,
@@ -193,11 +193,8 @@ class SqlAlchemySessionRepository:
                 {"now": datetime.now(UTC), "family": family_id},
             )
 
-    def get_user(self, user_id: str) -> AuthUser | None:
-        candidates = self.users.find_candidates(user_id)
-        return next(
-            (candidate for candidate in candidates if candidate.id_usuario == user_id), None
-        )
+    def get_user(self, user_id: str) -> Usuario | None:
+        return self.users.buscar_por_id(user_id)
 
     def cleanup(self, now: int) -> int:
         with self.engine.begin() as connection:
@@ -240,7 +237,7 @@ def get_session_repository() -> SessionRepository:
 
 @dataclass(frozen=True)
 class RefreshedSession:
-    user: AuthUser
+    user: Usuario
     access: AccessToken
     refresh: SessionToken
 
@@ -258,7 +255,7 @@ class SessionService:
         self.settings = settings
         self.token_deny_list = token_deny_list or _token_deny_list
 
-    def authenticate_access(self, value: str) -> tuple[AuthUser, dict[str, object]]:
+    def authenticate_access(self, value: str) -> tuple[Usuario, dict[str, object]]:
         try:
             claims = self.tokens.decode_allow_expired(value, "access")
         except AuthFailure:
@@ -334,14 +331,20 @@ class SessionService:
             except AuthFailure:
                 try:
                     claims = self.tokens.decode_spring_access(access_value)
-                    self.token_deny_list.revoke(str(claims["jti"]), int(claims["exp"]))
+                    token_id = claims.get("jti")
+                    expiration = claims.get("exp")
+                    if isinstance(token_id, str) and isinstance(expiration, int):
+                        self.token_deny_list.revoke(token_id, expiration)
                 except (AuthFailure, KeyError, TypeError, ValueError):
                     return
 
-    def _authenticate_spring_access(self, value: str) -> tuple[AuthUser, dict[str, object]]:
+    def _authenticate_spring_access(self, value: str) -> tuple[Usuario, dict[str, object]]:
         claims = self.tokens.decode_spring_access(value)
         now = int(time.time())
-        if int(claims["exp"]) <= now:
+        expiration = claims.get("exp")
+        if not isinstance(expiration, int):
+            raise AuthFailure(ErrorCode.REVOKED)
+        if expiration <= now:
             raise AuthFailure(ErrorCode.INACTIVITY)
         activity_ms = claims.get("actividad")
         if not isinstance(activity_ms, int):

@@ -5,24 +5,27 @@ from typing import Literal
 
 from fastapi import APIRouter, Cookie, Depends, Request, Response
 
-from app.modules.auth.passwords import PasswordVerifier
 from app.modules.auth.rate_limit import (
     LoginRateLimiter,
     RateLimitStore,
     get_client_ip,
     get_rate_limit_store,
 )
-from app.modules.auth.repository import UserRepository, get_user_repository
 from app.modules.auth.schemas import (
     LoginRequest,
-    RegisterRequest,
     ResponseModal,
-    UserCreated,
     UserSummary,
 )
 from app.modules.auth.service import AuthService
 from app.modules.auth.sessions import SessionRepository, SessionService, get_session_repository
 from app.modules.auth.tokens import TokenService
+from app.modules.usuarios.api import (
+    PasswordVerifier,
+    RegistroUsuario,
+    UsuarioCreado,
+    UsuariosAPI,
+    get_usuarios_api,
+)
 from app.shared.config import Settings, get_settings
 
 router = APIRouter(prefix="/usuario", tags=["auth"])
@@ -34,7 +37,7 @@ def get_password_verifier() -> PasswordVerifier:
 
 
 def get_auth_service(
-    users: UserRepository = Depends(get_user_repository),  # noqa: B008
+    users: UsuariosAPI = Depends(get_usuarios_api),  # noqa: B008
     passwords: PasswordVerifier = Depends(get_password_verifier),  # noqa: B008
     settings: Settings = Depends(get_settings),  # noqa: B008
     sessions: SessionRepository = Depends(get_session_repository),  # noqa: B008
@@ -103,19 +106,19 @@ def login(
     )
 
 
-@router.post("", response_model=UserCreated, status_code=201)
+@router.post("", response_model=UsuarioCreado, status_code=201)
 def register_user(
-    registration: RegisterRequest,
+    registration: RegistroUsuario,
     auth: AuthService = Depends(get_auth_service),  # noqa: B008
-) -> UserCreated:
+) -> UsuarioCreado:
     user = auth.register(
-        registration.idUsuario,
+        registration.identificacion,
         registration.nombre,
         registration.correo,
         registration.telefono,
         registration.contrasena,
     )
-    return UserCreated(
+    return UsuarioCreado(
         idUsuario=user.id_usuario,
         nombre=user.nombre,
         fechaCreacion=user.fecha_creacion,
@@ -124,12 +127,12 @@ def register_user(
 
 @router.get("/hay-registrados", response_model=ResponseModal)
 def registered_users_state(
-    users: UserRepository = Depends(get_user_repository),  # noqa: B008
+    users: UsuariosAPI = Depends(get_usuarios_api),  # noqa: B008
 ) -> ResponseModal:
     return ResponseModal(
         tipo="exito",
         mensaje="Estado del registro consultado.",
-        datos={"hayUsuarios": users.has_registered_users()},
+        datos={"hayUsuarios": users.hay_usuarios_registrados()},
     )
 
 

@@ -1,4 +1,4 @@
-"""Password verification for Spring PBKDF2/plaintext hashes and Argon2id."""
+"""Password hashing and legacy verification owned by the usuarios module."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import secrets
 
 from pwdlib import PasswordHash
 from pwdlib.exceptions import PwdlibError
+from pwdlib.hashers.bcrypt import BcryptHasher
 
 from app.shared.config import get_settings
 
@@ -21,6 +22,7 @@ class PasswordVerifier:
 
     def __init__(self, write_format: str | None = None) -> None:
         self._argon2 = PasswordHash.recommended()
+        self._bcrypt = BcryptHasher()
         self.dummy_hash = self._argon2.hash(secrets.token_urlsafe(32))
         self.legacy_support_enabled = True
         self.write_format = write_format or get_settings().password_hash_write
@@ -50,7 +52,7 @@ class PasswordVerifier:
         )
 
     def verify_and_check(self, password: str, stored: str | None) -> tuple[bool, bool]:
-        """Return (verified, should_rehash). Plaintext compatibility is timing safe."""
+        """Return (verified, should_rehash); unknown and malformed hashes fail closed."""
         if stored is None:
             return False, False
         if stored.startswith(self.PBKDF2_PREFIX):
@@ -58,6 +60,14 @@ class PasswordVerifier:
                 return False, False
             verified = self._verify_pbkdf2(password, stored)
             return verified, verified and self.write_format != "pbkdf2"
+        if stored.startswith(("$2a$", "$2b$", "$2y$")):
+            if not self.legacy_support_enabled:
+                return False, False
+            try:
+                verified = self._bcrypt.verify(password, stored)
+                return verified, verified
+            except (PwdlibError, ValueError, TypeError):
+                return False, False
         if stored.startswith("$argon2"):
             try:
                 verified, replacement = self._argon2.verify_and_update(password, stored)

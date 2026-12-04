@@ -6,15 +6,15 @@ Keep cross-module imports here; implementation modules remain private to auth.
 from fastapi import Cookie, Depends
 
 from app.modules.auth.errors import AuthFailure, ErrorCode, register_exception_handlers
-from app.modules.auth.repository import AuthUser
 from app.modules.auth.router import get_session_service, router
 from app.modules.auth.sessions import SessionService
+from app.modules.usuarios.api import Usuario
 
 
 def usuario_actual(
     access_cookie: str | None = Cookie(default=None, alias="FINAPP_AUTH"),
     sessions: SessionService = Depends(get_session_service),  # noqa: B008
-) -> AuthUser:
+) -> Usuario:
     """Resolve and validate the current user from an access cookie."""
     if not access_cookie:
         raise AuthFailure(ErrorCode.INACTIVITY)

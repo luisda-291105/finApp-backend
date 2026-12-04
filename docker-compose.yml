@@ -10,6 +10,32 @@ services:
       APP_ENV: ${APP_ENV:-local}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       REQUEST_ID_HEADER: ${REQUEST_ID_HEADER:-X-Request-ID}
+      FINAPP_PROXIES_CONFIABLES: "${FINAPP_PROXIES_CONFIABLES:-127.0.0.1/32,::1/128},${FINAPP_PROXY_SUBNET:-172.30.0.0/24}"
     ports:
-      - "${API_PORT:-8000}:8000"
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    networks:
+      - finapp
     restart: unless-stopped
+
+  gateway:
+    image: nginx:1.27-alpine
+    depends_on:
+      - api
+    environment:
+      SPRING_HOST: ${SPRING_HOST:-host.docker.internal}
+      SPRING_PORT: ${SPRING_PORT:-8080}
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8081}:80"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./proxy/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+    networks:
+      - finapp
+    restart: unless-stopped
+
+networks:
+  finapp:
+    ipam:
+      config:
+        - subnet: ${FINAPP_PROXY_SUBNET:-172.30.0.0/24}

@@ -1,0 +1,70 @@
+### U0: Inventario y base
+
+- [x] Rama `migracion-crud-usuario`
+- [x] Puerto 8085 en uvicorn, `vite.config.js` y `launch.json`
+- [x] Resolver el formato del hash con la auditoría disponible del dump: PBKDF2 (`pbkdf2$...`; 1 fila en el dump)
+- [x] Auditoría estructural de solo lectura del dump: tabla `usuario`, índices, collation y referencias. `usuario` usa InnoDB/`utf8mb4_general_ci`; índices únicos en correo, teléfono, `google_subject` y PK. Referencian `id_usuario`: almacenamiento_conexion, contabilidad, contacto, credencial, fuente, grupo, suscripcion, tarjetas y telegram_mensaje.
+- [x] Longitud de `contrasena` en el dump: `VARCHAR(255)`; máximo observado en la fila del dump: 76 caracteres.
+- [x] Verificar `ddl-auto` (Spring quedó en `none`; base local de pruebas por defecto en 3307)
+- [x] Buscar en el front dónde se muestra y edita `idUsuario` (se usa en el login y como clave interna; no se encontró UI para editarlo)
+- [x] Decidir: `identificacion` será documento de identidad, cadena alfanumérica preservando ceros iniciales; teléfono se conserva en dígitos y `+` sin inferir prefijo; migraciones con Alembic, ya integrado al repo.
+
+### U1: Tests de caracterización
+
+- [ ] Portar los dos tests de Spring a `pytest`
+- [ ] Validación, duplicados, IDOR y compatibilidad de hash y de token
+
+### U2: Modelo, repositorio y esquemas
+
+- [ ] `models.py` (solo `usuario`) con `identificacion` y UUID
+- [ ] Migración de la columna, el relleno y los índices, con reversa
+- [ ] `repository.py`, `schemas.py`, excepciones de dominio y `api.py`
+- [ ] `passwords.py` con verificador multi-formato (lee legacy, PBKDF2, BCrypt y Argon2id) y el interruptor de escritura apagado
+- [ ] `auth` pasa a usar `usuarios.api`, con `import-linter`
+
+### U3: Identificadores únicos
+
+- [ ] Limpieza aprobada fila por fila
+- [ ] Validadores de formato por campo
+- [ ] Comprobación cruzada `nombre` ↔ `identificacion` con candado
+- [ ] Índice único en `nombre` y, si faltan, en `correo` y `telefono`
+- [ ] Vacíos a `NULL`
+
+### U4: Lectura y registro
+
+- [ ] `GET /usuario/activo`, `/usuario`, `/id/{id}`, `/nombre/{nombre}`
+- [ ] `POST /usuario` con la validación ampliada y rate limit en memoria
+- [ ] Activar `login`, `registro`, `activo` y `PUT` juntos en el proxy de Vite
+
+### U5: Actualización y eliminación
+
+- [ ] `PUT /usuario/{id}` con `identificacion` y `USER_ID_IMMUTABLE`
+- [ ] Cambio de contraseña, con el mismo comportamiento de sesiones que Spring
+- [ ] `DELETE /usuario/{id}` transaccional
+- [ ] Front: mostrar y editar `identificacion`
+
+### U6: Cierre del CRUD
+
+- [ ] `pytest`, `ruff`, `mypy`, `bandit`, `semgrep`, `gitleaks` y tests de Spring en verde
+- [ ] Merge a `develop` sin conflictos
+- [ ] `identificacion` a `NOT NULL`
+- [ ] Borrar de Spring la migración de PK (`modificar`)
+
+### U7: Argon2id (final)
+
+- [] Tests de Argon2id escritos primero
+- [ ] Comprobar que ninguna ruta de Spring verifica contraseñas de `usuario`
+- [ ] Decidir la salida A (ventana de estabilidad) o B (soporte Argon2id en Spring)
+- [ ] Calibrar parámetros y límite de concurrencia en el servidor
+- [ ] Ampliar `contrasena` a `VARCHAR(255)` si hace falta, con reversa
+- [ ] Respaldo y prueba completa en la base de pruebas (3307)
+- [ ] Encender `PASSWORD_HASH_WRITE=argon2id`: registro, cambio de contraseña y rehash en login
+- [ ] Hash ficticio en Argon2id
+- [ ] Métrica de hashes por formato
+- [ ] `pytest`, `ruff`, `mypy`, `bandit`, `semgrep`, `gitleaks` en verde y merge a `develop`
+
+### Diferido (otras migraciones)
+
+- [ ] `auth`: `revoked_tokens`, `login_lockouts`
+- [ ] `mensajeria`: tabla, cifrado de credenciales y migración de `telegramChatId`
+- [ ] Quitar el soporte de hashes legacy cuando la métrica llegue a 0

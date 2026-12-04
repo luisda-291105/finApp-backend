@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+pymysql
+alembic
+pyjwt
+pwdlib[argon2]
+pydantic-settings

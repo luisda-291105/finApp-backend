@@ -10,10 +10,10 @@ if (!(Test-Path .env)) { Copy-Item .env.example .env }
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8085
 ```
 
-Then open `http://localhost:8000/health` or `http://localhost:8000/docs`.
+Then open `http://localhost:8085/health` or `http://localhost:8085/docs`.
 
 ## Container
 
@@ -23,7 +23,13 @@ The FastAPI image runs as an unprivileged user. Set the runtime variables in `.e
 docker compose up --build -d
 ```
 
-The image health check uses `/health`. The compose file starts only the API. Login requires `DATABASE_URL` pointing at the `usuario` table with the `activo` and `credential_version` columns from the refresh-token Spring baseline.
+The image health check uses `/health`. Compose starts the API and the Nginx gateway. FastAPI auth requires `DATABASE_URL` pointing at the `usuario` table with the `activo` and `credential_version` columns from the refresh-token Spring baseline.
+
+## Routing the authentication cut to FastAPI
+
+Compose includes a local Nginx gateway at `127.0.0.1:${GATEWAY_PORT:-8081}`. It sends `POST /usuario/login`, refresh, logout, active-user, registered-user state, and `/health` to FastAPI; other routes, including registration for this cut, go to Spring. Set `SPRING_HOST` and `SPRING_PORT` to the current Spring origin. FastAPI trusts the gateway's Compose subnet in addition to `FINAPP_PROXIES_CONFIABLES`, so it can safely read the forwarded Cloudflare client IP.
+
+Point the Cloudflare Tunnel origin at `http://127.0.0.1:8081` after setting `DATABASE_URL`, applying the auth migrations, and confirming `SPRING_HOST`/`SPRING_PORT`. The tunnel configuration is external to this repository, so changing the Compose gateway alone does not move live traffic.
 
 `FINAPP_JWT_SECRET` must contain Base64 for at least 32 random bytes. Login issues `FINAPP_AUTH` access cookies and a path-limited `FINAPP_REFRESH` cookie. Refresh lifetime defaults to 1,800 seconds of inactivity, access lifetime to 900 seconds, and the family absolute limit to 28,800 seconds.
 

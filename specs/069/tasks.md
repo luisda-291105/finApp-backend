@@ -40,9 +40,13 @@ La migración aborta sin escribir datos si encuentra duplicados o conflictos cru
 
 ### U4: Lectura y registro
 
-- [ ] `GET /usuario/activo`, `/usuario`, `/id/{id}`, `/nombre/{nombre}`
-- [ ] `POST /usuario` con la validación ampliada y rate limit en memoria
-- [ ] Activar `login`, `registro`, `activo` y `PUT` juntos en el proxy de Vite
+- [x] `GET /usuario/activo`, `/usuario`, `/id/{id}`, `/nombre/{nombre}` (limitados al usuario autenticado)
+- [x] `POST /usuario` con la validación ampliada y rate limit en memoria
+- [x] Enrutar login, registro, lectura, activo y PUT de perfiles a FastAPI en Vite; resto continúa en Spring
+
+U4 implementado. El registro limita a 5 intentos por IP cada 15 minutos en memoria por proceso.
+El proxy dirige `PUT /usuario/{id}` a FastAPI para mantener el cambio de backend coordinado;
+la ruta PUT se implementa en U5.
 
 ### U5: Actualización y eliminación
 

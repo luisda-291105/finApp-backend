@@ -110,5 +110,6 @@ class RegistroUsuario(BaseModel):
 
 class UsuarioCreado(BaseModel):
     idUsuario: str
+    identificacion: str | None = None
     nombre: str
     fechaCreacion: date

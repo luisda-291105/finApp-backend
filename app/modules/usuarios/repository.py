@@ -60,6 +60,17 @@ class UsuarioRepository:
             row = connection.execute(query, {"user_id": user_id}).mappings().first()
         return self._map_usuario(row) if row else None
 
+    def buscar_por_nombre(self, nombre: str) -> list[Usuario]:
+        query = text(
+            """SELECT id_usuario, identificacion, nombre, correo, telefono, contrasena,
+                      fecha_creacion, COALESCE(activo, 1) AS activo,
+                      COALESCE(credential_version, 0) AS credential_version
+               FROM usuario WHERE LOWER(nombre) = LOWER(:name)"""
+        )
+        with self._engine.connect() as connection:
+            rows = connection.execute(query, {"name": nombre}).mappings().all()
+        return [self._map_usuario(row) for row in rows]
+
     def actualizar_hash(
         self, user_id: str, password_hash: str, previous_hash: str | None = None
     ) -> bool:

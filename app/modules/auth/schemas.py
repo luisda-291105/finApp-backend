@@ -30,6 +30,7 @@ class LoginRequest(BaseModel):
 
 class UserSummary(BaseModel):
     idUsuario: str
+    identificacion: str | None = None
     nombre: str
     fechaCreacion: date
     correo: str | None

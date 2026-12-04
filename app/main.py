@@ -11,7 +11,7 @@ from fastapi import FastAPI, Request, Response
 
 from app.modules.auth.api import register_exception_handlers
 from app.modules.auth.api import router as auth_router
-from app.modules.auth.rate_limit import cleanup_expired_lockouts
+from app.modules.auth.rate_limit import RegistrationRateLimiter, cleanup_expired_lockouts
 from app.modules.auth.service import report_legacy_password_metric
 from app.modules.auth.sessions import cleanup_expired_sessions
 from app.shared.config import Settings, get_settings
@@ -48,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     application = FastAPI(title="FinApp API", version="0.1.0", lifespan=lifespan)
     application.state.auth_settings = config
+    application.state.registration_rate_limiter = RegistrationRateLimiter()
     application.include_router(auth_router)
     register_exception_handlers(application)
 

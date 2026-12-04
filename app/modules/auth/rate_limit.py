@@ -6,6 +6,7 @@ import hashlib
 import ipaddress
 import math
 import re
+import threading
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -192,6 +193,46 @@ class LoginRateLimiter:
             LockKey("account", identifier_hash, 20, ErrorCode.LOCK_ACCOUNT),
             LockKey("ip", ip_hash, 30, ErrorCode.LOCK_IP),
         ]
+
+
+class RegistrationRateLimiter:
+    """Small per-process registration window keyed by the resolved client IP."""
+
+    def __init__(self, limit: int = 5, window_seconds: int = 15 * 60) -> None:
+        self.limit = limit
+        self.window_seconds = window_seconds
+        self._attempts: dict[str, list[float]] = {}
+        self._lock = threading.Lock()
+        self._checks = 0
+
+    def check(self, client_ip: str) -> None:
+        now = time.monotonic()
+        with self._lock:
+            self._checks += 1
+            if self._checks % 128 == 0:
+                cutoff = now - self.window_seconds
+                self._attempts = {
+                    ip: [attempt for attempt in attempts if attempt >= cutoff]
+                    for ip, attempts in self._attempts.items()
+                    if any(attempt >= cutoff for attempt in attempts)
+                }
+            attempts = [
+                attempt for attempt in self._attempts.get(client_ip, [])
+                if now - attempt < self.window_seconds
+            ]
+            if len(attempts) >= self.limit:
+                retry_after = max(1, int(self.window_seconds - (now - attempts[0])))
+                raise AuthFailure(ErrorCode.AUTH_RATE_LIMITED, retry_after=retry_after)
+            attempts.append(now)
+            self._attempts[client_ip] = attempts
+
+
+def get_registration_rate_limiter(request: Request) -> RegistrationRateLimiter:
+    limiter = getattr(request.app.state, "registration_rate_limiter", None)
+    if not isinstance(limiter, RegistrationRateLimiter):
+        limiter = RegistrationRateLimiter()
+        request.app.state.registration_rate_limiter = limiter
+    return limiter
 
 
 def get_client_ip(request: Request, settings: Settings) -> str:

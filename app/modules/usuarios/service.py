@@ -21,6 +21,9 @@ class UsuariosService:
     def buscar_por_id(self, user_id: str) -> Usuario | None:
         return self._repository.buscar_por_id(user_id)
 
+    def buscar_por_nombre(self, nombre: str) -> list[Usuario]:
+        return self._repository.buscar_por_nombre(nombre)
+
     def actualizar_hash(
         self, user_id: str, new_hash: str, old_hash: str | None = None
     ) -> bool:

@@ -108,6 +108,51 @@ class RegistroUsuario(BaseModel):
         return value
 
 
+class ActualizacionUsuario(BaseModel):
+    """Payload editable de perfil, con el UUID solo para detectar intentos de cambio."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    idUsuario: str | None = None
+    identificacion: str = Field(min_length=3, max_length=50)
+    nombre: str = Field(min_length=3, max_length=50)
+    correo: EmailStr | None = Field(default=None, max_length=254)
+    telefono: str | None = Field(default=None, max_length=30)
+    contrasena: str | None = Field(default=None, min_length=8, max_length=128)
+
+    @field_validator("identificacion", mode="before")
+    @classmethod
+    def normalize_identification(cls, value: object) -> object:
+        """Aplica al perfil las mismas reglas del identificador de registro."""
+        return RegistroUsuario.normalize_identification(value)
+
+    @field_validator("nombre", mode="before")
+    @classmethod
+    def normalize_name(cls, value: object) -> object:
+        """Normaliza y valida el nombre editable."""
+        return RegistroUsuario.normalize_name(value)
+
+    @field_validator("correo", mode="before")
+    @classmethod
+    def normalize_email(cls, value: object) -> object:
+        """Convierte los correos vacíos a NULL y normaliza su caja."""
+        return RegistroUsuario.normalize_email(value)
+
+    @field_validator("telefono", mode="before")
+    @classmethod
+    def normalize_phone(cls, value: object) -> object:
+        """Normaliza el teléfono o convierte un campo vacío a NULL."""
+        return RegistroUsuario.normalize_phone(value)
+
+    @field_validator("contrasena", mode="before")
+    @classmethod
+    def normalize_password(cls, value: object) -> object:
+        """Interpreta una contraseña vacía como conservar la actual."""
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+
 class UsuarioCreado(BaseModel):
     idUsuario: str
     identificacion: str | None = None

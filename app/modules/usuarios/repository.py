@@ -50,6 +50,7 @@ class UsuarioRepository:
         return [self._map_usuario(row) for row in rows]
 
     def buscar_por_id(self, user_id: str) -> Usuario | None:
+        """usuarios.buscar_por_id: recupera el perfil interno por UUID."""
         query = text(
             """SELECT id_usuario, identificacion, nombre, correo, telefono, contrasena,
                       fecha_creacion, COALESCE(activo, 1) AS activo,
@@ -61,6 +62,7 @@ class UsuarioRepository:
         return self._map_usuario(row) if row else None
 
     def buscar_por_nombre(self, nombre: str) -> list[Usuario]:
+        """usuarios.buscar_por_nombre: consulta nombres sin distinguir mayúsculas."""
         query = text(
             """SELECT id_usuario, identificacion, nombre, correo, telefono, contrasena,
                       fecha_creacion, COALESCE(activo, 1) AS activo,
@@ -74,6 +76,7 @@ class UsuarioRepository:
     def actualizar_hash(
         self, user_id: str, password_hash: str, previous_hash: str | None = None
     ) -> bool:
+        """usuarios.actualizar_hash: guarda un hash con control optimista opcional."""
         if previous_hash is None:
             query = text("UPDATE usuario SET contrasena=:new_hash WHERE id_usuario=:user_id")
             params = {"new_hash": password_hash, "user_id": user_id}
@@ -95,6 +98,7 @@ class UsuarioRepository:
         phone: str | None,
         password_hash: str,
     ) -> Usuario:
+        """usuarios.crear: inserta el perfil bajo el candado de identificadores."""
         actual_id = str(uuid.uuid4())
         today = date.today()
         try:
@@ -130,11 +134,13 @@ class UsuarioRepository:
         )
 
     def hay_usuarios_registrados(self) -> bool:
+        """usuarios.hay_usuarios_registrados: comprueba si existe alguna cuenta."""
         with self._engine.connect() as connection:
             result = connection.execute(text("SELECT EXISTS(SELECT 1 FROM usuario)"))
             return bool(result.scalar_one())
 
     def contar_hashes_legacy(self) -> int:
+        """usuarios.contar_hashes_legacy: cuenta formatos heredados sin leer hashes."""
         with self._engine.connect() as connection:
             return int(
                 connection.execute(
@@ -149,32 +155,143 @@ class UsuarioRepository:
         name: str,
         email: str | None,
         phone: str | None,
+        excluded_user_id: str | None = None,
     ) -> str | None:
+        """usuarios._duplicate_field: identifica qué índice único causó el conflicto."""
         checks = (
-            ("identificacion", "SELECT 1 FROM usuario WHERE identificacion=:value", identification),
-            ("nombre", "SELECT 1 FROM usuario WHERE nombre=:value", name),
-            ("correo", "SELECT 1 FROM usuario WHERE LOWER(correo)=:value", email),
-            ("telefono", "SELECT 1 FROM usuario WHERE telefono=:value", phone),
+            (
+                "identificacion",
+                "SELECT 1 FROM usuario WHERE identificacion=:value "
+                "AND (:excluded IS NULL OR id_usuario<>:excluded)",
+                identification,
+            ),
+            (
+                "nombre",
+                "SELECT 1 FROM usuario WHERE nombre=:value "
+                "AND (:excluded IS NULL OR id_usuario<>:excluded)",
+                name,
+            ),
+            (
+                "correo",
+                "SELECT 1 FROM usuario WHERE LOWER(correo)=:value "
+                "AND (:excluded IS NULL OR id_usuario<>:excluded)",
+                email,
+            ),
+            (
+                "telefono",
+                "SELECT 1 FROM usuario WHERE telefono=:value "
+                "AND (:excluded IS NULL OR id_usuario<>:excluded)",
+                phone,
+            ),
         )
         with self._engine.connect() as connection:
             for field, query, value in checks:
-                if value and connection.execute(text(query), {"value": value}).first():
+                params = {"value": value, "excluded": excluded_user_id}
+                if value and connection.execute(text(query), params).first():
                     return field
         return None
 
     def _check_cross_identifier(
-        self, connection: Any, identification: str | None, name: str
+        self,
+        connection: Any,
+        identification: str | None,
+        name: str,
+        excluded_user_id: str | None = None,
     ) -> None:
+        """usuarios._check_cross_identifier: evita cruces entre nombre e identificación."""
         if identification and connection.execute(
-            text("SELECT 1 FROM usuario WHERE nombre=:value LIMIT 1"),
-            {"value": identification},
+            text("""SELECT 1 FROM usuario WHERE nombre=:value
+                   AND (:excluded IS NULL OR id_usuario<>:excluded) LIMIT 1"""),
+            {"value": identification, "excluded": excluded_user_id},
         ).first():
             raise IdentificadorDuplicado("identificacion")
         if connection.execute(
-            text("SELECT 1 FROM usuario WHERE identificacion=:value LIMIT 1"),
-            {"value": name},
+            text("""SELECT 1 FROM usuario WHERE identificacion=:value
+                   AND (:excluded IS NULL OR id_usuario<>:excluded) LIMIT 1"""),
+            {"value": name, "excluded": excluded_user_id},
         ).first():
             raise IdentificadorDuplicado("nombre")
+
+    def actualizar(
+        self,
+        user_id: str,
+        identification: str,
+        name: str,
+        email: str | None,
+        phone: str | None,
+        password_hash: str | None,
+    ) -> Usuario | None:
+        """usuarios.actualizar: cambia el perfil sin alterar su UUID interno."""
+        try:
+            with self._engine.connect() as connection:
+                locked = self._acquire_identifier_lock(connection)
+                try:
+                    with connection.begin():
+                        query = "SELECT id_usuario FROM usuario WHERE id_usuario=:user_id"
+                        if self._engine.dialect.name == "mysql":
+                            query += " FOR UPDATE"
+                        exists = connection.execute(
+                            text(query), {"user_id": user_id}
+                        ).first()
+                        if not exists:
+                            return None
+                        self._check_cross_identifier(
+                            connection, identification, name, user_id
+                        )
+                        connection.execute(
+                            text("""UPDATE usuario SET identificacion=:identification,
+                                   nombre=:name, correo=:email, telefono=:phone,
+                                   contrasena=COALESCE(:password_hash, contrasena)
+                                   WHERE id_usuario=:user_id"""),
+                            {
+                                "identification": identification,
+                                "name": name,
+                                "email": email,
+                                "phone": phone,
+                                "password_hash": password_hash,
+                                "user_id": user_id,
+                            },
+                        )
+                        row = connection.execute(
+                            text("""SELECT id_usuario, identificacion, nombre, correo,
+                                   telefono, contrasena, fecha_creacion,
+                                   COALESCE(activo, 1) AS activo,
+                                   COALESCE(credential_version, 0) AS credential_version
+                                   FROM usuario WHERE id_usuario=:user_id"""),
+                            {"user_id": user_id},
+                        ).mappings().one()
+                        updated = self._map_usuario(row)
+                finally:
+                    if locked:
+                        self._release_identifier_lock(connection)
+        except IntegrityError as error:
+            field = self._duplicate_field(
+                identification, name, email, phone, excluded_user_id=user_id
+            )
+            raise IdentificadorDuplicado(field or "identificacion") from error
+        return updated
+
+    def eliminar(self, user_id: str) -> bool:
+        """usuarios.eliminar: borra credenciales, sesiones y perfil en una transacción."""
+        with self._engine.begin() as connection:
+            query = "SELECT id_usuario FROM usuario WHERE id_usuario=:user_id"
+            if self._engine.dialect.name == "mysql":
+                query += " FOR UPDATE"
+            if not connection.execute(text(query), {"user_id": user_id}).first():
+                return False
+            connection.execute(
+                text("DELETE FROM credencial WHERE id_usuario=:user_id"),
+                {"user_id": user_id},
+            )
+            connection.execute(
+                text("DELETE FROM refresh_familia WHERE id_usuario=:user_id"),
+                {"user_id": user_id},
+            )
+            result = connection.execute(
+                text("DELETE FROM usuario WHERE id_usuario=:user_id"),
+                {"user_id": user_id},
+            )
+        return result.rowcount == 1
 
     def _acquire_identifier_lock(self, connection: Any) -> bool:
         if self._engine.dialect.name != "mysql":

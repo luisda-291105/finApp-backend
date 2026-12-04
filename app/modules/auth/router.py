@@ -22,10 +22,12 @@ from app.modules.auth.service import AuthService
 from app.modules.auth.sessions import SessionRepository, SessionService, get_session_repository
 from app.modules.auth.tokens import TokenService
 from app.modules.usuarios.api import (
+    ActualizacionUsuario,
     PasswordVerifier,
     RegistroUsuario,
     Usuario,
     UsuarioCreado,
+    UsuarioNoEncontrado,
     UsuariosAPI,
     get_usuarios_api,
 )
@@ -283,6 +285,59 @@ def current_user_by_name(
             detail="No tienes acceso a este usuario.",
         )
     return [_user_summary(match) for match in matches]
+
+
+@router.put("/{user_id}", response_model=ResponseModal)
+def update_current_user(
+    user_id: str,
+    changes: ActualizacionUsuario,
+    user: Usuario = Depends(usuario_actual),  # noqa: B008
+    users: UsuariosAPI = Depends(get_usuarios_api),  # noqa: B008
+) -> ResponseModal:
+    """usuario.put: actualiza el perfil propio sin cambiar UUID ni cookie."""
+    if user_id != user.id_usuario:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes acceso a este usuario.",
+        )
+    try:
+        updated = users.actualizar(user_id, changes)
+    except UsuarioNoEncontrado as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND) from error
+    return ResponseModal(
+        tipo="exito",
+        mensaje="Perfil actualizado.",
+        datos=_user_summary(updated),
+    )
+
+
+@router.delete("/{user_id}", response_model=ResponseModal)
+def delete_current_user(
+    user_id: str,
+    response: Response,
+    access_cookie: str | None = Cookie(default=None, alias="FINAPP_AUTH"),
+    user: Usuario = Depends(usuario_actual),  # noqa: B008
+    users: UsuariosAPI = Depends(get_usuarios_api),  # noqa: B008
+    sessions: SessionService = Depends(get_session_service),  # noqa: B008
+    settings: Settings = Depends(get_settings),  # noqa: B008
+) -> ResponseModal:
+    """usuario.delete: elimina la cuenta propia y limpia las cookies de sesión."""
+    if user_id != user.id_usuario:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No puedes eliminar esta cuenta.",
+        )
+    if not users.eliminar(user_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    sessions.logout(access_cookie)
+    _clear_auth_cookies(
+        response, settings.jwt_cookie_secure, _same_site(settings.jwt_cookie_same_site)
+    )
+    return ResponseModal(
+        tipo="exito",
+        mensaje="Cuenta eliminada.",
+        datos={"eliminado": True},
+    )
 
 
 def _set_refresh_cookie(

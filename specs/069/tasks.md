@@ -50,10 +50,14 @@ la ruta PUT se implementa en U5.
 
 ### U5: Actualización y eliminación
 
-- [ ] `PUT /usuario/{id}` con `identificacion` y `USER_ID_IMMUTABLE`
-- [ ] Cambio de contraseña, con el mismo comportamiento de sesiones que Spring
-- [ ] `DELETE /usuario/{id}` transaccional
-- [ ] Front: mostrar y editar `identificacion`
+- [x] `PUT /usuario/{id}` con `identificacion` y `USER_ID_IMMUTABLE`
+- [x] Cambio de contraseña opcional; el UUID y la cookie permanecen intactos
+- [x] `DELETE /usuario/{id}` transaccional con limpieza de credenciales y sesiones
+- [x] Front: mostrar y editar `identificacion`
+
+Las funciones nuevas y modificadas de U5 tienen comentarios breves con prefijos `usuarios.*`,
+`usuario.put`, `usuario.delete` y `perfil.*` para facilitar su búsqueda. El DELETE borra también
+las filas `refresh_familia` del usuario dentro de la misma transacción para satisfacer su FK.
 
 ### U6: Cierre del CRUD
 

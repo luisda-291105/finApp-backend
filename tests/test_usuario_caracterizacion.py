@@ -116,6 +116,22 @@ class MemoryUsers:
     def contar_hashes_legacy(self) -> int:
         return sum(not user.password_hash.startswith("$argon2") for user in self.users)
 
+    def contar_hashes_por_formato(self) -> dict[str, int]:
+        return {
+            "argon2id": sum(user.password_hash.startswith("$argon2id$") for user in self.users),
+            "argon2_other": sum(
+                user.password_hash.startswith("$argon2")
+                and not user.password_hash.startswith("$argon2id$")
+                for user in self.users
+            ),
+            "pbkdf2": sum(user.password_hash.startswith("pbkdf2$") for user in self.users),
+            "bcrypt": sum(user.password_hash.startswith("$2") for user in self.users),
+            "legacy": sum(
+                not user.password_hash.startswith(("$argon2", "pbkdf2$", "$2"))
+                for user in self.users
+            ),
+        }
+
 
 class MemorySessions:
     def __init__(self, users: MemoryUsers) -> None:

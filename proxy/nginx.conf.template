@@ -31,7 +31,20 @@ server {
         proxy_pass http://fastapi_backend;
     }
 
-    # Registration and the remaining API stay on Spring for this cut.
+    # Route account creation, profile changes, and deletion to their table owner.
+    location = /usuario {
+        proxy_pass http://fastapi_backend;
+    }
+
+    location = /usuario/admin-login {
+        proxy_pass http://spring_backend;
+    }
+
+    location ~ ^/usuario/[^/]+$ {
+        proxy_pass http://fastapi_backend;
+    }
+
+    # The rest of the API stays on Spring during the migration.
     location / {
         proxy_pass http://spring_backend;
     }

@@ -15,10 +15,10 @@ import org.springframework.context.annotation.Configuration;
         info = @Info(
                 title = "FinApp API",
                 version = "v1",
-                description = "API REST de FinApp para autenticación, perfiles, fuentes y administración financiera. " +
-                        "La web usa una cookie JWT HttpOnly. En Swagger UI hay dos formas de autenticarse: " +
-                        "(1) pegando un JWT en el botón Authorize (esquema JwtFinAppBearer), o " +
-                        "(2) ejecutando POST /usuario/login y reusando la cookie FINAPP_AUTH devuelta en Set-Cookie. " +
+                description = "API REST de FinApp para perfiles, fuentes y administración financiera. " +
+                        "La autenticación de usuarios se gestiona en FastAPI. En Swagger UI puedes pegar un JWT " +
+                        "en el botón Authorize (esquema JwtFinAppBearer) o reutilizar la cookie FINAPP_AUTH " +
+                        "emitida por el flujo de inicio de sesión. " +
                         "El token se puede generar con docs/generar_token_swagger.py.",
                 contact = @Contact(name = "Equipo FinApp")
         ),
@@ -32,7 +32,7 @@ import org.springframework.context.annotation.Configuration;
         type = SecuritySchemeType.APIKEY,
         in = SecuritySchemeIn.COOKIE,
         paramName = "FINAPP_AUTH",
-        description = "Cookie HttpOnly con el JWT emitido por POST /usuario/login. Swagger UI debe abrirse desde el mismo origen del backend."
+        description = "Cookie HttpOnly con el JWT de la sesión de usuario. Swagger UI debe abrirse desde el mismo origen del backend."
 )
 @SecurityScheme(
         name = "JwtFinAppBearer",

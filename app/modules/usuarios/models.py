@@ -18,7 +18,7 @@ class UsuarioModel(Base):
     id_usuario: Mapped[str] = mapped_column(
         String(36), primary_key=True, default=lambda: str(uuid.uuid4())
     )
-    identificacion: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    identificacion: Mapped[str] = mapped_column(String(50), nullable=False)
     nombre: Mapped[str] = mapped_column(String(100), nullable=False)
     correo: Mapped[str | None] = mapped_column(String(255), nullable=True, unique=True)
     telefono: Mapped[str | None] = mapped_column(String(30), nullable=True, unique=True)

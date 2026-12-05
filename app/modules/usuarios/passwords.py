@@ -6,12 +6,31 @@ import base64
 import hashlib
 import hmac
 import secrets
+from threading import BoundedSemaphore, Lock
 
 from pwdlib import PasswordHash
 from pwdlib.exceptions import PwdlibError
 from pwdlib.hashers.bcrypt import BcryptHasher
 
 from app.shared.config import get_settings
+
+_ARGON2_RUNTIME_LOCK = Lock()
+_ARGON2_RUNTIMES: dict[int, tuple[PasswordHash, BoundedSemaphore, str]] = {}
+
+
+def _argon2_runtime(
+    concurrency: int,
+) -> tuple[PasswordHash, BoundedSemaphore, str]:
+    with _ARGON2_RUNTIME_LOCK:
+        runtime = _ARGON2_RUNTIMES.get(concurrency)
+        if runtime is None:
+            hasher = PasswordHash.recommended()
+            slots = BoundedSemaphore(concurrency)
+            with slots:
+                dummy_hash = hasher.hash(secrets.token_urlsafe(32))
+            runtime = (hasher, slots, dummy_hash)
+            _ARGON2_RUNTIMES[concurrency] = runtime
+        return runtime
 
 
 class PasswordVerifier:
@@ -20,10 +39,16 @@ class PasswordVerifier:
     SALT_BYTES = 16
     HASH_BYTES = 32
 
-    def __init__(self, write_format: str | None = None) -> None:
-        self._argon2 = PasswordHash.recommended()
+    def __init__(
+        self, write_format: str | None = None, max_concurrency: int | None = None
+    ) -> None:
+        concurrency = (
+            max_concurrency
+            if max_concurrency is not None
+            else get_settings().password_hash_max_concurrency
+        )
+        self._argon2, self._argon2_slots, self.dummy_hash = _argon2_runtime(concurrency)
         self._bcrypt = BcryptHasher()
-        self.dummy_hash = self._argon2.hash(secrets.token_urlsafe(32))
         self.legacy_support_enabled = True
         self.write_format = write_format or get_settings().password_hash_write
 
@@ -32,7 +57,8 @@ class PasswordVerifier:
 
     def hash_password(self, password: str) -> str:
         if self.write_format == "argon2id":
-            return self._argon2.hash(password)
+            with self._argon2_slots:
+                return self._argon2.hash(password)
         if self.write_format != "pbkdf2":
             raise ValueError("PASSWORD_HASH_WRITE debe ser 'pbkdf2' o 'argon2id'.")
         return self.hash_pbkdf2(password)
@@ -70,7 +96,8 @@ class PasswordVerifier:
                 return False, False
         if stored.startswith("$argon2"):
             try:
-                verified, replacement = self._argon2.verify_and_update(password, stored)
+                with self._argon2_slots:
+                    verified, replacement = self._argon2.verify_and_update(password, stored)
                 return verified, verified and (
                     self.write_format != "argon2id" or replacement is not None
                 )
@@ -86,7 +113,8 @@ class PasswordVerifier:
 
     def verify_dummy(self, password: str) -> None:
         try:
-            self._argon2.verify(password, self.dummy_hash)
+            with self._argon2_slots:
+                self._argon2.verify(password, self.dummy_hash)
         except (PwdlibError, ValueError, TypeError):
             pass
 

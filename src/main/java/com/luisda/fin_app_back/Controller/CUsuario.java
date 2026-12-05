@@ -3,7 +3,6 @@ package com.luisda.fin_app_back.Controller;
 import com.luisda.fin_app_back.Model.MUsuario;
 import com.luisda.fin_app_back.Services.SUsuario;
 import com.luisda.fin_app_back.Services.SUsuarioActivo;
-import com.luisda.fin_app_back.Services.SVerificadorContrasena;
 import com.luisda.fin_app_back.Services.JwtTokenService;
 import com.luisda.fin_app_back.Services.SIntentosRateLimit;
 import com.luisda.fin_app_back.Services.SAccesoAdmin;
@@ -24,7 +23,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 
 /**
  * @uso               dar puntos de coneccion con la api
@@ -43,16 +41,14 @@ public class CUsuario {
     final SUsuario SUsuario;
 
     private final SUsuarioActivo usuarioActivo;
-    private final SVerificadorContrasena verificadorContrasena;
     private final JwtTokenService tokens;
     private final SIntentosRateLimit rateLimit;
     private final SAccesoAdmin accesoAdmin;
 
-    public CUsuario(SUsuarioActivo usuarioActivo, SVerificadorContrasena verificadorContrasena,
+    public CUsuario(SUsuarioActivo usuarioActivo,
                     SUsuario SUsuario, JwtTokenService tokens, SIntentosRateLimit rateLimit,
                     SAccesoAdmin accesoAdmin) {
         this.usuarioActivo = usuarioActivo;
-        this.verificadorContrasena = verificadorContrasena;
         this.SUsuario = SUsuario;
         this.tokens = tokens;
         this.rateLimit = rateLimit;
@@ -65,48 +61,6 @@ public class CUsuario {
     public ResponseEntity<?> hayRegistrados() {
         return ResponseEntity.ok(RespuestaModalDTO.exito("Estado del registro consultado.",
                 new EstadoRegistroDTO(this.SUsuario.hayUsuariosRegistrados())));
-    }
-
-    @PostMapping("/login")
-    public ResponseEntity<?> iniciarSesion(@RequestBody UsuarioLoginDTO credenciales, HttpServletRequest solicitud) {
-        if (credenciales == null || credenciales.identificador() == null || credenciales.contrasena() == null) {
-            return ResponseEntity.badRequest().body(RespuestaModalDTO.error("Ingresa tu nombre, identificación, correo o teléfono y contraseña.", "credenciales"));
-        }
-        // Sin cuentas registradas no hay credenciales que validar: se guía al alta y no se
-        // registra un fallo de autenticación (evita ruido en logs y contadores de rate limit).
-        if (!this.SUsuario.hayUsuariosRegistrados()) {
-            return ResponseEntity.ok(RespuestaModalDTO.aviso("Aún no hay cuentas registradas. Crea una cuenta para comenzar.", "credenciales"));
-        }
-        String clave = "login:" + (solicitud.getRemoteAddr() == null ? "ip-desconocida" : solicitud.getRemoteAddr())
-                + ":" + credenciales.identificador().trim().toLowerCase(java.util.Locale.ROOT);
-        if (!this.rateLimit.registrar(clave, false)) {
-            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                    .body(RespuestaModalDTO.error("Demasiados intentos fallidos de inicio de sesión. Espera unos minutos e inténtalo de nuevo.", "credenciales"));
-        }
-        try {
-            MUsuario usuario = this.SUsuario.autenticar(credenciales.identificador(), credenciales.contrasena(), verificadorContrasena);
-            if (usuario == null) {
-                LOGGER.warn("Intento de inicio de sesión fallido para identificador {} desde IP {}", credenciales.identificador(), solicitud.getRemoteAddr());
-                this.rateLimit.registrar(clave, true);
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(RespuestaModalDTO.error("El usuario o la contraseña no son correctos.", "credenciales"));
-            }
-            LOGGER.info("Inicio de sesión exitoso para usuario {}", usuario.getIdUsuario());
-            this.rateLimit.limpiar(clave);
-            return ResponseEntity.ok()
-                    .header(HttpHeaders.SET_COOKIE, tokens.cookie(tokens.emitir(usuario.getIdUsuario())).toString())
-                    .body(RespuestaModalDTO.exito("Sesión iniciada.", dtoActivo(usuario)));
-        } catch (NoSuchElementException error) {
-            return ResponseEntity.ok(RespuestaModalDTO.aviso("El usuario no está registrado.", "credenciales"));
-        } catch (IllegalStateException error) {
-            this.rateLimit.registrar(clave, true);
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(RespuestaModalDTO.error(error.getMessage(), null));
-        } catch (Exception error) {
-            this.rateLimit.registrar(clave, true);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(RespuestaModalDTO.error("No se pudo iniciar sesión.", null));
-        }
     }
 
     /**

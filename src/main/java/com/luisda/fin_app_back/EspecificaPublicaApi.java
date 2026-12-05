@@ -10,7 +10,7 @@ import java.util.Map;
 /**
  * @uso               Construye la especificación OpenAPI visible sin sesión
  * @capa              Web
- * @responsabilidades Exponer solo las rutas públicas (login, registro y asistente público)
+ * @responsabilidades Exponer solo las rutas públicas (registro y asistente público)
  * @datos             Rutas públicas de FinApp
  * @dependencias      Ninguno
  * @usadoPor          UsuarioActivoInterceptor
@@ -24,10 +24,6 @@ public class EspecificaPublicaApi {
         paths.put("/usuario/hay-registrados", ruta("get", "Indica si ya hay al menos una cuenta registrada.",
                 null,
                 respuestas("200", "Estado del registro consultado.")));
-        paths.put("/usuario/login", ruta("post", "Inicia sesión con usuario y contraseña.",
-                cuerpoCredenciales("usuario"),
-                respuestas("200", "Sesión iniciada.", "401",
-                        "Sin cuentas registradas o credenciales incorrectas.")));
         paths.put("/usuario/admin-login", ruta("post", "Inicia sesión administrativa para operación y pruebas.",
                 cuerpoCredenciales("admin"),
                 respuestas("200", "Sesión administrativa iniciada.",
@@ -47,7 +43,7 @@ public class EspecificaPublicaApi {
         info.put("title", "FinApp API");
         info.put("version", "v1");
         info.put("description", "API REST de FinApp. Sin una sesión activa solo se exponen las rutas públicas "
-                + "(inicio de sesión, registro y asistente público). Inicia sesión para consultar el resto.");
+                + "(registro y asistente público). Inicia sesión para consultar el resto.");
 
         Map<String, Object> especificacion = new LinkedHashMap<>();
         especificacion.put("openapi", "3.0.1");
@@ -68,7 +64,6 @@ public class EspecificaPublicaApi {
     public List<String> rutasPublicas() {
         List<String> rutas = new ArrayList<>();
         rutas.add("/usuario/hay-registrados");
-        rutas.add("/usuario/login");
         rutas.add("/usuario/admin-login");
         rutas.add("/usuario");
         rutas.add("/asistente/publico");

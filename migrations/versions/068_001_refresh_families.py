@@ -30,6 +30,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.drop_constraint(
+        "fk_refresh_familia_usuario", "refresh_familia", type_="foreignkey"
+    )
     op.drop_index("idx_refresh_familia_vencimiento", table_name="refresh_familia")
     op.drop_index("idx_refresh_familia_usuario", table_name="refresh_familia")
     op.drop_table("refresh_familia")

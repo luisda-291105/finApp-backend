@@ -20,10 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.NoSuchElementException;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.regex.Pattern;
 
 
@@ -108,43 +104,6 @@ public  class SUsuario {
         return IUsuario.save(MUsuario);
     }
 
-    /** Valida por nombre, identificación, correo o teléfono y migra contraseñas heredadas. */
-    public MUsuario autenticar(String identificador, String contrasena, SVerificadorContrasena codificador) {
-        if (identificador == null || contrasena == null) return null;
-        String valor = identificador.trim();
-        Map<String, MUsuario> candidatos = new LinkedHashMap<>();
-        IUsuario.findById(valor).ifPresent(usuario -> candidatos.put(usuario.getIdUsuario(), usuario));
-        if (valor.contains("@")) {
-            IUsuario.findByCorreoIgnoreCase(valor).ifPresent(usuario -> candidatos.put(usuario.getIdUsuario(), usuario));
-        }
-        String telefono = normalizarTelefono(valor);
-        if (telefono != null && TELEFONO_VALIDO.matcher(telefono).matches()) {
-            IUsuario.findByTelefono(telefono).ifPresent(usuario -> candidatos.put(usuario.getIdUsuario(), usuario));
-        }
-        IUsuario.findByNombreIgnoreCase(valor).forEach(usuario -> candidatos.put(usuario.getIdUsuario(), usuario));
-
-        if (candidatos.isEmpty()) {
-            throw new NoSuchElementException("El usuario no está registrado.");
-        }
-
-        List<MUsuario> validos = new ArrayList<>();
-        for (MUsuario usuario : candidatos.values()) {
-            String guardada = usuario.getContrasena();
-            if (codificador.verificar(contrasena, guardada)) {
-                validos.add(usuario);
-                continue;
-            }
-            if (guardada != null && !guardada.startsWith(SVerificadorContrasena.PREFIJO)
-                    && java.security.MessageDigest.isEqual(guardada.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                    contrasena.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
-                usuario.setContrasena(codificador.codificar(contrasena));
-                IUsuario.save(usuario);
-                validos.add(usuario);
-            }
-        }
-        return validos.size() == 1 ? validos.get(0) : null;
-    }
-
     private String normalizarTelefono(String telefono) {
         if (telefono == null || telefono.isBlank()) return null;
         String limpio = telefono.trim();
@@ -209,9 +168,8 @@ public  class SUsuario {
             if (usuarioEncontrado.isPresent()) {
                 MUsuario anterior = usuarioEncontrado.get();
                 String nuevoId = cambios.getIdUsuario() == null ? idUsuario : cambios.getIdUsuario().trim();
-                if (nuevoId.isBlank()) throw new IllegalArgumentException("La identificación es obligatoria.");
-                if (!nuevoId.equals(idUsuario) && IUsuario.existsById(nuevoId)) {
-                    throw new IllegalStateException("Ya existe un usuario con esta identificación.");
+                if (!nuevoId.equals(idUsuario)) {
+                    throw new IllegalArgumentException("El idUsuario es inmutable.");
                 }
                 if (cambios.getNombre() == null || cambios.getNombre().isBlank()) {
                     throw new IllegalArgumentException("El nombre es obligatorio.");
@@ -243,48 +201,9 @@ public  class SUsuario {
                 if (cambios.getContrasena() != null && !cambios.getContrasena().isBlank()) {
                     anterior.setContrasena(verificador.codificar(cambios.getContrasena()));
                 }
-                if (nuevoId.equals(idUsuario)) {
-                    anterior.setCorreo(correoNuevo);
-                    anterior.setTelefono(telefonoNuevo);
-                    return IUsuario.save(anterior);
-                }
-
-                // Cambiar una PK requiere trasladar primero la cuenta y luego sus relaciones.
-                MUsuario actualizado = new MUsuario();
-                actualizado.setIdUsuario(nuevoId);
-                actualizado.setNombre(anterior.getNombre());
-                actualizado.setContrasena(anterior.getContrasena());
-                actualizado.setFechaCreacion(anterior.getFechaCreacion());
-                MUsuario nuevoUsuario = IUsuario.saveAndFlush(actualizado);
-
-                List<MContacto> listaContactos = contactos.findByUsuario_IdUsuario(idUsuario);
-                listaContactos.forEach(registro -> registro.setUsuario(nuevoUsuario));
-                contactos.saveAll(listaContactos);
-                List<MFuente> listaFuentes = fuentes.findByUsuario_IdUsuario(idUsuario);
-                listaFuentes.forEach(registro -> registro.setUsuario(nuevoUsuario));
-                fuentes.saveAll(listaFuentes);
-                List<MGrupo> listaGrupos = grupos.findByUsuario_IdUsuario(idUsuario);
-                listaGrupos.forEach(registro -> registro.setUsuario(nuevoUsuario));
-                grupos.saveAll(listaGrupos);
-                List<MTarjeta> listaTarjetas = tarjetas.findByUsuario_IdUsuario(idUsuario);
-                listaTarjetas.forEach(registro -> registro.setUsuario(nuevoUsuario));
-                tarjetas.saveAll(listaTarjetas);
-
-                List<MMuestra> listaMuestras = muestras.findByUsuarioId(idUsuario);
-                listaMuestras.forEach(registro -> registro.setUsuarioId(nuevoId));
-                muestras.saveAll(listaMuestras);
-                if (credenciales != null) {
-                    List<MCredencial> listaCredenciales = credenciales.findByUsuario_IdUsuarioOrderByRecursoAsc(idUsuario);
-                    listaCredenciales.forEach(registro -> registro.setUsuario(nuevoUsuario));
-                    credenciales.saveAll(listaCredenciales);
-                }
-                IUsuario.delete(anterior);
-                IUsuario.flush();
-                nuevoUsuario.setCorreo(correoNuevo);
-                nuevoUsuario.setTelefono(telefonoNuevo);
-                nuevoUsuario.setGoogleSubject(anterior.getGoogleSubject());
-                IUsuario.save(nuevoUsuario);
-                return nuevoUsuario;
+                anterior.setCorreo(correoNuevo);
+                anterior.setTelefono(telefonoNuevo);
+                return IUsuario.save(anterior);
             }
             throw new IllegalStateException("No se puede modificar porque el usuario no está registrado.");
     }

@@ -141,13 +141,36 @@ class UsuarioRepository:
 
     def contar_hashes_legacy(self) -> int:
         """usuarios.contar_hashes_legacy: cuenta formatos heredados sin leer hashes."""
+        formats = self.contar_hashes_por_formato()
+        return sum(count for name, count in formats.items() if name != "argon2id")
+
+    def contar_hashes_por_formato(self) -> dict[str, int]:
+        """usuarios.contar_hashes_por_formato: cuenta prefijos sin exponer hashes."""
         with self._engine.connect() as connection:
-            return int(
-                connection.execute(
-                    text("""SELECT COUNT(*) FROM usuario WHERE contrasena IS NOT NULL
-                           AND contrasena NOT LIKE '$argon2%'""")
-                ).scalar_one()
-            )
+            row = connection.execute(
+                text(
+                    """SELECT
+                    COALESCE(SUM(CASE WHEN contrasena LIKE '$argon2id$%'
+                        THEN 1 ELSE 0 END), 0) AS argon2id,
+                    COALESCE(SUM(CASE WHEN contrasena LIKE '$argon2%'
+                        AND contrasena NOT LIKE '$argon2id$%'
+                        THEN 1 ELSE 0 END), 0) AS argon2_other,
+                    COALESCE(SUM(CASE WHEN contrasena LIKE 'pbkdf2$%'
+                        THEN 1 ELSE 0 END), 0) AS pbkdf2,
+                    COALESCE(SUM(CASE WHEN contrasena LIKE '$2%'
+                        THEN 1 ELSE 0 END), 0) AS bcrypt,
+                    COALESCE(SUM(CASE WHEN contrasena IS NOT NULL
+                        AND contrasena NOT LIKE '$argon2%'
+                        AND contrasena NOT LIKE 'pbkdf2$%'
+                        AND contrasena NOT LIKE '$2%'
+                        THEN 1 ELSE 0 END), 0) AS legacy
+                    FROM usuario"""
+                )
+            ).mappings().one()
+            return {
+                name: int(row[name])
+                for name in ("argon2id", "argon2_other", "pbkdf2", "bcrypt", "legacy")
+            }
 
     def _duplicate_field(
         self,

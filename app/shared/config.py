@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     password_hash_write: Literal["pbkdf2", "argon2id"] = Field(
         default="pbkdf2", alias="PASSWORD_HASH_WRITE"
     )
+    password_hash_max_concurrency: int = Field(
+        default=2, alias="PASSWORD_HASH_MAX_CONCURRENCY", ge=1, le=8
+    )
     trusted_proxy_cidrs: str = Field(
         default="127.0.0.1/32,::1/128", alias="FINAPP_PROXIES_CONFIABLES"
     )

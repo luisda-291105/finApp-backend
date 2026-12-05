@@ -1,5 +1,7 @@
 """Enforce unique human identifiers after a read-only conflict preflight."""
 
+from collections.abc import Sequence
+
 import sqlalchemy as sa
 from alembic import context, op
 
@@ -17,10 +19,13 @@ _INDEXES = {
 
 def _unique_columns(connection: sa.Connection) -> set[tuple[str, ...]]:
     inspector = sa.inspect(connection)
-    result = {tuple(index["column_names"]) for index in inspector.get_indexes("usuario")
+    def columns(values: Sequence[str | None] | None) -> tuple[str, ...]:
+        return tuple(column for column in (values or ()) if column is not None)
+
+    result = {columns(index.get("column_names")) for index in inspector.get_indexes("usuario")
               if index.get("unique")}
     result.update(
-        tuple(index["column_names"])
+        columns(index.get("column_names"))
         for index in inspector.get_unique_constraints("usuario")
     )
     return result
@@ -45,13 +50,15 @@ def _preflight(connection: sa.Connection) -> list[str]:
     }
     for field in ("nombre", "correo", "telefono"):
         if field == "nombre" or (field,) not in unique_columns:
-            count = connection.execute(duplicate_queries[field]).scalar_one()
+            count: int = int(connection.execute(duplicate_queries[field]).scalar_one())
             if count:
                 conflicts.append(f"duplicados en {field}: {count} grupo(s)")
-    cross_count = connection.execute(sa.text(
-        "SELECT COUNT(*) FROM usuario a JOIN usuario b "
-        "ON a.nombre = b.identificacion AND a.id_usuario <> b.id_usuario"
-    )).scalar_one()
+    cross_count: int = int(
+        connection.execute(sa.text(
+            "SELECT COUNT(*) FROM usuario a JOIN usuario b "
+            "ON a.nombre = b.identificacion AND a.id_usuario <> b.id_usuario"
+        )).scalar_one()
+    )
     if cross_count:
         conflicts.append(
             f"conflictos cruzados nombre/identificacion: {cross_count} coincidencia(s)"

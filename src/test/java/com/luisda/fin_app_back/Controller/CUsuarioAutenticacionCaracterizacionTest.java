@@ -38,8 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Caracteriza el contrato de autenticación de la rama Spring migracion-login usando H2.
- * No pretende caracterizar la rama seguridad/refresh-tokens ni el build desplegado.
+ * Comprueba que Spring ya no expone el login de usuario y conserva pruebas de sus sesiones legacy.
  */
 @SpringBootTest(properties = {
         "finapp.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
@@ -90,37 +89,13 @@ class CUsuarioAutenticacionCaracterizacionTest {
     }
 
     @Test
-    void loginValidoAceptaIdCorreoTelefonoYNombreYEmiteCookieDeSesion() throws Exception {
-        for (String identificador : new String[]{
-                usuario.getIdUsuario(), usuario.getCorreo(), usuario.getTelefono(), usuario.getNombre()
-        }) {
-            MvcResult resultado = mockMvc.perform(post("/usuario/login")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(JSON.writeValueAsBytes(java.util.Map.of(
-                                    "identificador", identificador,
-                                    "contrasena", CONTRASENA))))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.tipo").value("exito"))
-                    .andReturn();
-
-            String setCookie = resultado.getResponse().getHeader(HttpHeaders.SET_COOKIE);
-            assertNotNull(setCookie);
-            assertTrue(setCookie.startsWith("FINAPP_AUTH="));
-            assertTrue(setCookie.contains("HttpOnly"));
-            assertTrue(setCookie.contains("Secure"));
-            assertTrue(setCookie.contains("Max-Age=28800"));
-        }
-    }
-
-    @Test
-    void contrasenaIncorrectaResponde401() throws Exception {
+    void loginDeUsuarioYaNoEstaExpuestoEnSpring() throws Exception {
         mockMvc.perform(post("/usuario/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(JSON.writeValueAsBytes(java.util.Map.of(
                                 "identificador", usuario.getIdUsuario(),
-                                "contrasena", "incorrecta"))))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.tipo").value("error"));
+                                "contrasena", CONTRASENA))))
+                .andExpect(status().isMethodNotAllowed());
     }
 
     @Test
@@ -189,23 +164,6 @@ class CUsuarioAutenticacionCaracterizacionTest {
                         .cookie(new Cookie(JwtTokenService.COOKIE_NAME, token)))
                 .andExpect(status().isUnauthorized());
         assertTrue(tokens.estaRevocado(claimsAntes.getId()));
-    }
-
-    @Test
-    void loginConContrasenaLegacyEnTextoPlanoLaRehashea() throws Exception {
-        usuario.setContrasena(CONTRASENA);
-        usuarios.saveAndFlush(usuario);
-
-        mockMvc.perform(post("/usuario/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(JSON.writeValueAsBytes(java.util.Map.of(
-                                "identificador", usuario.getIdUsuario(),
-                                "contrasena", CONTRASENA))))
-                .andExpect(status().isOk());
-
-        String almacenada = usuarios.findById(usuario.getIdUsuario()).orElseThrow().getContrasena();
-        assertTrue(almacenada.startsWith(SVerificadorContrasena.PREFIJO));
-        assertTrue(verificador.verificar(CONTRASENA, almacenada));
     }
 
     private static String token(String subject, Instant issuedAt, Instant expiration, Instant actividad) {

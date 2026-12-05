@@ -52,6 +52,8 @@ class UsuariosAPI(Protocol):
 
     def contar_hashes_legacy(self) -> int: ...
 
+    def contar_hashes_por_formato(self) -> dict[str, int]: ...
+
 
 def get_usuarios_api() -> UsuariosAPI:
     """usuarios.dependency: construye el servicio de perfiles."""

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from http.cookies import SimpleCookie
+from threading import Lock
 
 import jwt
 import pytest
@@ -84,8 +86,24 @@ class MemoryUsers:
     def contar_hashes_legacy(self) -> int:
         return sum(not user.password_hash.startswith("$argon2") for user in self.users)
 
+    def contar_hashes_por_formato(self) -> dict[str, int]:
+        return {
+            "argon2id": sum(user.password_hash.startswith("$argon2id$") for user in self.users),
+            "argon2_other": sum(
+                user.password_hash.startswith("$argon2")
+                and not user.password_hash.startswith("$argon2id$")
+                for user in self.users
+            ),
+            "pbkdf2": sum(user.password_hash.startswith("pbkdf2$") for user in self.users),
+            "bcrypt": sum(user.password_hash.startswith("$2") for user in self.users),
+            "legacy": sum(
+                not user.password_hash.startswith(("$argon2", "pbkdf2$", "$2"))
+                for user in self.users
+            ),
+        }
 
-def make_client(repository: MemoryUsers):
+
+def make_client(repository: MemoryUsers, *, write_format: str | None = None):
     settings = Settings(_env_file=None).model_copy(
         update={
             "jwt_secret": TEST_SIGNING_KEY,
@@ -95,7 +113,7 @@ def make_client(repository: MemoryUsers):
             "jwt_cookie_same_site": "Lax",
         }
     )
-    passwords = PasswordVerifier()
+    passwords = PasswordVerifier(write_format=write_format)
     service = AuthService(repository, passwords, TokenService(settings), settings)
     application = create_app(settings=settings)
     application.dependency_overrides[get_auth_service] = lambda: service
@@ -236,6 +254,47 @@ def test_argon2id_writes_only_when_the_explicit_switch_is_enabled() -> None:
     assert argon_writer.hash_password(VALID_CREDENTIAL).startswith("$argon2id$")
 
 
+def test_login_rehashes_legacy_password_to_argon2id_when_enabled() -> None:
+    repository = MemoryUsers([user(VALID_CREDENTIAL)])
+    client, _, passwords = make_client(repository, write_format="argon2id")
+
+    response = post_login(client, "u-1")
+
+    assert response.status_code == 200
+    stored = repository.users[0].password_hash
+    assert stored.startswith("$argon2id$")
+    assert passwords.verify_and_check(VALID_CREDENTIAL, stored) == (True, False)
+    assert passwords.legacy_support_enabled is False
+
+
+def test_argon2_hashing_respects_the_configured_concurrency_limit() -> None:
+    passwords = PasswordVerifier(write_format="argon2id", max_concurrency=1)
+    second_passwords = PasswordVerifier(write_format="argon2id", max_concurrency=1)
+    lock = Lock()
+    active = 0
+    maximum_active = 0
+
+    class SlowHasher:
+        def hash(self, password: str) -> str:
+            nonlocal active, maximum_active
+            with lock:
+                active += 1
+                maximum_active = max(maximum_active, active)
+            time.sleep(0.02)
+            with lock:
+                active -= 1
+            return "encoded"
+
+    passwords._argon2 = SlowHasher()  # type: ignore[assignment]
+    second_passwords._argon2 = passwords._argon2
+    verifiers = [passwords, second_passwords] * 2
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        results = list(executor.map(lambda verifier: verifier.hash_password("secret"), verifiers))
+
+    assert results == ["encoded"] * 4
+    assert maximum_active == 1
+
+
 def test_login_success_sets_contract_response_hs256_cookie_and_no_store() -> None:
     passwords = PasswordVerifier()
     repository = MemoryUsers([user(passwords.hash_password(VALID_CREDENTIAL))])
@@ -250,6 +309,7 @@ def test_login_success_sets_contract_response_hs256_cookie_and_no_store() -> Non
     assert payload["tipo"] == "exito"
     assert payload["datos"] == {
         "idUsuario": "u-1",
+        "identificacion": "u-1",
         "nombre": "Ana",
         "fechaCreacion": "2026-01-02",
         "correo": "u-1@example.test",
@@ -393,11 +453,15 @@ def test_sqlalchemy_repository_uses_user_fields_and_updates_password() -> None:
     assert repository.buscar_por_identificador("+57 (300) 123-4567")[0].telefono == "+573001234567"
     assert repository.buscar_por_identificador("1101383776' OR 1=1 --") == []
 
-    repository.actualizar_hash("1101383776", "pbkdf2-hash", "legacy")
+    assert repository.contar_hashes_por_formato()["legacy"] == 1
+    repository.actualizar_hash("1101383776", "pbkdf2$salt$hash", "legacy")
     with engine.connect() as connection:
         stored = connection.execute(
             text("SELECT contrasena FROM usuario WHERE id_usuario = :user_id"),
             {"user_id": "1101383776"},
         ).scalar_one()
-    assert stored == "pbkdf2-hash"
+    assert stored == "pbkdf2$salt$hash"
+    formats = repository.contar_hashes_por_formato()
+    assert formats["pbkdf2"] == 1
+    assert formats["legacy"] == 0
     engine.dispose()

@@ -168,6 +168,10 @@ class UsuariosService:
         """usuarios.contar_hashes_legacy: consulta el total de hashes heredados."""
         return self._repository.contar_hashes_legacy()
 
+    def contar_hashes_por_formato(self) -> dict[str, int]:
+        """usuarios.contar_hashes_por_formato: devuelve solo conteos agregados."""
+        return self._repository.contar_hashes_por_formato()
+
 
 
 __all__ = ["IdentificadorDuplicado", "UsuarioRegistroInvalido", "UsuariosService"]

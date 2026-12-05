@@ -118,7 +118,9 @@ class AuthService:
     def _retire_legacy_support_if_empty(self) -> int | None:
         if not self._passwords.legacy_support_enabled:
             return 0
-        remaining = int(self._users.contar_hashes_legacy())
+        formats = self._users.contar_hashes_por_formato()
+        remaining = sum(count for name, count in formats.items() if name != "argon2id")
+        logger.info("password_hashes_by_format", extra={"password_hashes_by_format": formats})
         logger.info(
             "legacy_passwords_remaining",
             extra={"legacy_passwords_remaining": remaining},
@@ -138,6 +140,8 @@ class AuthService:
 
 def report_legacy_password_metric() -> int:
     """Emit a structured gauge event without exposing users or password data."""
-    count = get_usuarios_api().contar_hashes_legacy()
+    formats = get_usuarios_api().contar_hashes_por_formato()
+    count = sum(total for name, total in formats.items() if name != "argon2id")
+    logger.info("password_hashes_by_format", extra={"password_hashes_by_format": formats})
     logger.info("legacy_passwords_remaining", extra={"legacy_passwords_remaining": count})
     return count
